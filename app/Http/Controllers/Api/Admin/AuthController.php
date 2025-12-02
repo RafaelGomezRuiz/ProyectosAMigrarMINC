@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Api\Admin;
 
+use App\Http\Controllers\Controller;     
 use Illuminate\Http\Request;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -9,6 +10,9 @@ use Tymon\JWTAuth\Facades\JWTAuth;
 
 class AuthController extends Controller
 {
+    /**
+     * Registrar un nuevo usuario (si lo usas)
+     */
     public function register(Request $request)
     {
         $request->validate([
@@ -31,6 +35,9 @@ class AuthController extends Controller
         ]);
     }
 
+    /**
+     * Login con email y password
+     */
     public function login(Request $request)
     {
         $credentials = $request->only('email', 'password');
@@ -41,21 +48,30 @@ class AuthController extends Controller
 
         return response()->json([
             'token' => $token,
-            'user' => auth()->user()
+            'user'  => auth()->user()
         ]);
     }
 
+    /**
+     * Retorna el usuario autenticado
+     */
     public function me()
     {
         return response()->json(auth()->user());
     }
 
+    /**
+     * Cerrar sesión (invalidar token actual)
+     */
     public function logout()
     {
         auth()->logout();
         return response()->json(['message' => 'Sesión cerrada']);
     }
 
+    /**
+     * Refrescar token
+     */
     public function refresh()
     {
         return response()->json([

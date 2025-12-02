@@ -1,44 +1,119 @@
 <?php
 
-namespace App\Models;
+namespace App\Http\Controllers\Api;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
+use App\Http\Controllers\Controller;
+use App\Models\Progress;
+use App\Models\Activity;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
-class Progress extends Model
+class ProgressController extends Controller
 {
-    use HasFactory;
-
-    protected $fillable = [
-        'activity_id',
-        'reported_by_user_id',
-        'report_period',
-        'physical_advance',
-        'financial_spent',
-        'comments',
-    ];
-
-    /**
-     * Relación: Un Avance pertenece a una Actividad.
-     */
-    public function activity()
+    public function index(Request $request)
     {
-        return $this->belongsTo(Activity::class);
+        $query = Progress::query()->with([
+            'activity',
+            'activity.product',
+            'activity.product.poa',
+            'reportedByUser',
+            'evidences'
+        ]);
+
+        if ($request->filled('activity_id')) {
+            $query->where('activity_id', $request->activity_id);
+        }
+
+        if ($request->filled('report_period')) {
+            $query->where('report_period', $request->report_period);
+        }
+
+        return response()->json($query->get());
     }
 
-    /**
-     * Relación: Un Avance fue reportado por un Usuario.
-     */
-    public function reportedByUser()
+    public function store(Request $request)
     {
-        return $this->belongsTo(User::class, 'reported_by_user_id');
+        $validated = $request->validate([
+            'activity_id' => [
+                'required',
+                'integer',
+                Rule::exists((new Activity)->getTable(), 'id'),
+            ],
+            'reported_by_user_id' => [
+                'nullable',
+                'integer',
+                Rule::exists((new User)->getTable(), 'id'),
+            ],
+            'report_period' => ['required', 'string', 'max:50'],
+            'physical_advance' => ['required', 'numeric', 'between:0,100'],
+            'financial_spent' => ['nullable', 'numeric', 'min:0'],
+            'comments' => ['nullable', 'string'],
+        ]);
+
+        $progress = Progress::create($validated);
+
+        return response()->json(
+            $progress->load([
+                'activity',
+                'activity.product',
+                'activity.product.poa',
+                'reportedByUser',
+                'evidences'
+            ]),
+            201
+        );
     }
 
-    /**
-     * Relación: Un Avance tiene muchas Evidencias.
-     */
-    public function evidences()
+    public function show(Progress $progress)
     {
-        return $this->hasMany(Evidence::class);
+        return response()->json(
+            $progress->load([
+                'activity',
+                'activity.product',
+                'activity.product.poa',
+                'reportedByUser',
+                'evidences'
+            ])
+        );
+    }
+
+    public function update(Request $request, Progress $progress)
+    {
+        $validated = $request->validate([
+            'activity_id' => [
+                'sometimes',
+                'integer',
+                Rule::exists((new Activity)->getTable(), 'id'),
+            ],
+            'reported_by_user_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                Rule::exists((new User)->getTable(), 'id'),
+            ],
+            'report_period' => ['sometimes', 'required', 'string', 'max:50'],
+            'physical_advance' => ['sometimes', 'required', 'numeric', 'between:0,100'],
+            'financial_spent' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'comments' => ['sometimes', 'nullable', 'string'],
+        ]);
+
+        $progress->update($validated);
+
+        return response()->json(
+            $progress->load([
+                'activity',
+                'activity.product',
+                'activity.product.poa',
+                'reportedByUser'
+            ])
+        );
+    }
+
+    public function destroy(Progress $progress)
+    {
+        $progress->delete();
+
+        return response()->json(null, 204);
     }
 }

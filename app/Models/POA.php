@@ -9,14 +9,21 @@ class POA extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['year', 'strategic_objective_id', 'responsible_user_id', 'status'];
+    protected $table = 'poas';
+
+    protected $fillable = [
+        'year',
+        'strategic_objective_id',
+        'responsible_user_id',
+        'status'
+    ];
 
     /**
      * Relación: Un POA pertenece a un Objetivo Estratégico.
      */
     public function strategicObjective()
     {
-        return $this->belongsTo(StrategicObjective::class);
+        return $this->belongsTo(StrategicObjective::class, 'strategic_objective_id');
     }
 
     /**
@@ -28,10 +35,10 @@ class POA extends Model
     }
 
     /**
-     * Relación: Un POA tiene muchos Productos/Resultados Esperados.
+     * Relación: Un POA tiene muchos Productos.
      */
     public function products()
     {
-        return $this->hasMany(Product::class);
+        return $this->hasMany(Product::class, 'poa_id');
     }
 }

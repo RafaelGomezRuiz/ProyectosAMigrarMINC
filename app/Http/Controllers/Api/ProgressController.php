@@ -13,16 +13,30 @@ class ProgressController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Progress::query()->with(['activity', 'reportedByUser']);
+        $query = Progress::query()->with([
+            'activity',
+            'activity.product',
+            'activity.product.poa',
+            'reportedByUser',
+            'evidences'
+        ]);
 
+        // filtros opcionales
         if ($request->filled('activity_id')) {
-            $query->where('activity_id', $request->get('activity_id'));
+            $query->where('activity_id', $request->activity_id);
         }
 
         if ($request->filled('report_period')) {
-            $query->where('report_period', $request->get('report_period'));
+            $query->where('report_period', $request->report_period);
         }
 
+        // paginación si Vue la pide
+        if ($request->has('per_page')) {
+            $perPage = intval($request->per_page ?? 10);
+            return response()->json($query->paginate($perPage));
+        }
+
+        // si no envía per_page → mandar todo
         return response()->json($query->get());
     }
 
@@ -47,14 +61,29 @@ class ProgressController extends Controller
 
         $progress = Progress::create($validated);
 
-        return response()->json($progress->load(['activity', 'reportedByUser']), 201);
+        return response()->json(
+            $progress->load([
+                'activity',
+                'activity.product',
+                'activity.product.poa',
+                'reportedByUser',
+                'evidences'
+            ]),
+            201
+        );
     }
 
     public function show(Progress $progress)
     {
-        $progress->load(['activity', 'reportedByUser', 'evidences']);
-
-        return response()->json($progress);
+        return response()->json(
+            $progress->load([
+                'activity',
+                'activity.product',
+                'activity.product.poa',
+                'reportedByUser',
+                'evidences'
+            ])
+        );
     }
 
     public function update(Request $request, Progress $progress)
@@ -79,13 +108,19 @@ class ProgressController extends Controller
 
         $progress->update($validated);
 
-        return response()->json($progress->load(['activity', 'reportedByUser']));
+        return response()->json(
+            $progress->load([
+                'activity',
+                'activity.product',
+                'activity.product.poa',
+                'reportedByUser'
+            ])
+        );
     }
 
     public function destroy(Progress $progress)
     {
         $progress->delete();
-
         return response()->json(null, 204);
     }
 }

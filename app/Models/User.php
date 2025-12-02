@@ -5,15 +5,17 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Tymon\JWTAuth\Contracts\JWTSubject; // <-- AÑADIR ESTA LÍNEA
+use Tymon\JWTAuth\Contracts\JWTSubject;
 
-class User extends Authenticatable implements JWTSubject // <-- IMPLEMENTAR LA INTERFAZ
+class User extends Authenticatable implements JWTSubject
 {
     use HasFactory, Notifiable;
 
+    // --- ROLES ---
     public const ROL_ADMIN = 'admin';
     public const ROL_SUPERVISOR = 'supervisor';
 
+    // --- CAMPOS ASIGNABLES ---
     protected $fillable = [
         'name',
         'email',
@@ -21,25 +23,28 @@ class User extends Authenticatable implements JWTSubject // <-- IMPLEMENTAR LA I
         'rol',
     ];
 
+    // --- CAMPOS OCULTOS ---
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
+    // --- CASTEOS ---
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
+            // Laravel 10+ en adelante permite 'hashed' para hashear automáticamente
             'password' => 'hashed',
         ];
     }
 
-    // --- MÉTODOS REQUERIDOS POR JWTSubject ---
+    // ======================================================
+    //                MÉTODOS JWT OBLIGATORIOS
+    // ======================================================
 
     /**
-     * Get the identifier that will be stored in the subject claim of the JWT.
-     *
-     * @return mixed
+     * Identificador que se guarda en el "sub" del token JWT.
      */
     public function getJWTIdentifier()
     {
@@ -47,15 +52,12 @@ class User extends Authenticatable implements JWTSubject // <-- IMPLEMENTAR LA I
     }
 
     /**
-     * Return a key value array, containing any custom claims to be added to the JWT.
-     *
-     * @return array
+     * Claims personalizados que se agregan al token.
      */
     public function getJWTCustomClaims()
     {
         return [
-            'rol' => $this->rol, // <-- Añadimos el rol a los datos del token
+            'rol' => $this->rol,
         ];
     }
 }
-

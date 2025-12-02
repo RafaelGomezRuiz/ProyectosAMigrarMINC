@@ -12,13 +12,22 @@ class ActivityController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Activity::query()->with(['product']);
+        $query = Activity::with(['product']);
 
+        // Filtro por producto
         if ($request->filled('product_id')) {
-            $query->where('product_id', $request->get('product_id'));
+            $query->where('product_id', $request->product_id);
         }
 
-        return response()->json($query->get());
+        // Búsqueda
+        if ($request->filled('search')) {
+            $s = $request->search;
+            $query->where('name', 'LIKE', "%$s%");
+        }
+
+        return response()->json(
+            $query->orderBy('id', 'desc')->get()
+        );
     }
 
     public function store(Request $request)
@@ -42,9 +51,9 @@ class ActivityController extends Controller
 
     public function show(Activity $activity)
     {
-        $activity->load(['product', 'progresses']);
-
-        return response()->json($activity);
+        return response()->json(
+            $activity->load(['product', 'progresses'])
+        );
     }
 
     public function update(Request $request, Activity $activity)
@@ -55,10 +64,10 @@ class ActivityController extends Controller
                 'integer',
                 Rule::exists((new Product)->getTable(), 'id'),
             ],
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'responsible_unit' => ['sometimes', 'required', 'string', 'max:255'],
-            'start_date' => ['sometimes', 'required', 'date'],
-            'end_date' => ['sometimes', 'required', 'date', 'after_or_equal:start_date'],
+            'name' => ['sometimes', 'string', 'max:255'],
+            'responsible_unit' => ['sometimes', 'string', 'max:255'],
+            'start_date' => ['sometimes', 'date'],
+            'end_date' => ['sometimes', 'date', 'after_or_equal:start_date'],
         ]);
 
         $activity->update($validated);
@@ -69,7 +78,6 @@ class ActivityController extends Controller
     public function destroy(Activity $activity)
     {
         $activity->delete();
-
         return response()->json(null, 204);
     }
 }
