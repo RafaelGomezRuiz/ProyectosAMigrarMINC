@@ -129,7 +129,7 @@ function onFotoChange(e) {
 ========================= */
 const uploadSoloFoto = async () => {
   if (!formPostulante.value.id) {
-    toast.add({ severity: 'warn', summary: 'Guarda primero', detail: 'Debes crear/guardar el postulante antes de actualizar su foto.', life: 3500 });
+    toast.add({ severity: 'warn', summary: 'Guarda primero', detail: 'Debes crear/guardar el registro antes de actualizar la imagen.', life: 3500 });
     return;
   }
   if (!fotoFile.value) {
@@ -145,26 +145,23 @@ const uploadSoloFoto = async () => {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
 
-    // Actualiza preview y form con la nueva URL devuelta por el backend
     if (data?.foto_url) {
-      // libera blob anterior si lo hubiera
       resetFotoPreview();
       fotoPreview.value = data.foto_url;
       formPostulante.value.foto_url = data.foto_url;
     }
-    // refresca la lista de postulantes para reflejar la nueva foto en la tabla
+
     if (selectedProceso.value?.id) {
       await store.fetchDetallesProceso(selectedProceso.value.id);
     }
 
-    // Limpia el file seleccionado (opcional)
     fotoFile.value = null;
-    toast.add({ severity: 'success', summary: 'Foto actualizada', life: 2500 });
+    toast.add({ severity: 'success', summary: 'Imagen actualizada', life: 2500 });
   } catch (e) {
     const msg =
       e?.response?.data?.message ||
       (e?.response?.data?.errors ? Object.values(e.response.data.errors).flat().join(' ') : null) ||
-      'No se pudo actualizar la foto.';
+      'No se pudo actualizar la imagen.';
     toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 4000 });
   } finally {
     isUploadingFoto.value = false;
@@ -181,11 +178,11 @@ const handleSaveProceso = async () => {
 
 const handleSavePostulante = async () => {
   if (!selectedProceso.value) {
-    toast.add({ severity: 'warn', summary: 'Seleccione un proceso', detail: 'Debes seleccionar un proceso para asociar el postulante.', life: 3000 });
+    toast.add({ severity: 'warn', summary: 'Seleccione un POA', detail: 'Debes seleccionar un POA o periodo para asociar el registro.', life: 3000 });
     return;
   }
   if (!formPostulante.value.nombre_completo?.trim()) {
-    toast.add({ severity: 'warn', summary: 'Falta nombre', detail: 'El nombre completo es obligatorio.', life: 3000 });
+    toast.add({ severity: 'warn', summary: 'Falta nombre', detail: 'El campo nombre es obligatorio.', life: 3000 });
     return;
   }
   if (!formPostulante.value.grupo_ocupacional) {
@@ -209,17 +206,16 @@ const handleSavePostulante = async () => {
     if (Array.isArray(formPostulante.value.valores)) {
       fd.append('valores', JSON.stringify(formPostulante.value.valores));
     }
-    // Subida de foto junto con el CRUD (opcional). Si prefieres SIEMPRE por endpoint separado, comenta esto.
     if (fotoFile.value) {
       fd.append('foto', fotoFile.value);
     }
 
     if (formPostulante.value.id) {
       await apiClient.post(`/admin/postulantes/${formPostulante.value.id}`, fd);
-      toast.add({ severity: 'success', summary: 'Postulante actualizado', life: 2500 });
+      toast.add({ severity: 'success', summary: 'Registro actualizado', life: 2500 });
     } else {
       await apiClient.post('/admin/postulantes', fd);
-      toast.add({ severity: 'success', summary: 'Postulante creado', life: 2500 });
+      toast.add({ severity: 'success', summary: 'Registro creado', life: 2500 });
     }
 
     showPostulanteModal.value = false;
@@ -227,14 +223,14 @@ const handleSavePostulante = async () => {
   } catch (error) {
     const message = error?.response?.data?.errors
       ? Object.values(error.response.data.errors).flat().join(' ')
-      : 'No se pudo guardar el postulante.';
+      : 'No se pudo guardar el registro.';
     toast.add({ severity: 'error', summary: 'Error', detail: message, life: 4000 });
   }
 };
 
 const handleDeletePostulante = (id) => {
   confirm.require({
-    message: '¿Estás seguro de que quieres eliminar este postulante?',
+    message: '¿Estás seguro de que quieres eliminar este registro del POA?',
     header: 'Confirmación de Eliminación',
     icon: 'pi pi-exclamation-triangle',
     acceptClass: 'p-button-danger',
@@ -243,19 +239,19 @@ const handleDeletePostulante = (id) => {
     accept: async () => {
       try {
         await apiClient.delete(`/admin/postulantes/${id}`);
-        toast.add({ severity: 'warn', summary: 'Eliminado', detail: 'Postulante eliminado.', life: 2500 });
+        toast.add({ severity: 'warn', summary: 'Eliminado', detail: 'Registro eliminado.', life: 2500 });
         if (selectedProceso.value?.id) {
           await store.fetchDetallesProceso(selectedProceso.value.id);
         }
       } catch (error) {
-        toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudo eliminar el postulante.', life: 3000 });
+        toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudo eliminar el registro.', life: 3000 });
       }
     },
   });
 };
 
 /* =========================
-   Participación (votos emitidos vs padrón)
+   Participación / Avance POA
 ========================= */
 const participacion = ref({
   total_votantes: 0,
@@ -291,26 +287,42 @@ const participacionChartData = computed(() => {
   const em = participacion.value.votos_emitidos;
   const pen = Math.max(participacion.value.total_votantes - em, 0);
   return {
-    labels: ['Votos emitidos', 'Pendientes'],
+    labels: ['Ejecutado', 'Pendiente'],
     datasets: [
       {
         data: [em, pen],
-        backgroundColor: ['#10B981', '#E5E7EB'],
-        hoverBackgroundColor: ['#059669', '#D1D5DB'],
+        backgroundColor: ['#10B981', '#CBD5E1'],
+        hoverBackgroundColor: ['#34D399', '#94A3B8'],
         borderWidth: 0,
       },
     ],
   };
 });
 
-// Chart opciones (donut)
 const chartOptions = ref({
   plugins: {
-    legend: { position: 'bottom', labels: { usePointStyle: true, color: '#374151' } }
+    legend: {
+      position: 'bottom',
+      labels: { usePointStyle: true, color: '#333' },
+    },
   },
   elements: { arc: { borderWidth: 0 } },
-  cutout: '60%',
+  cutout: '65%',
 });
+
+/* =========================
+   Utils
+========================= */
+const scrollToSection = (id) => {
+  const el = document.getElementById(id);
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+};
+
+const procesosAbiertos = computed(() =>
+  procesos.value.filter((p) => p.estado === 'Abierto').length
+);
 
 /* =========================
    Lifecycle
@@ -329,134 +341,335 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <!-- Tarjetas resumen -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      <Card class="bg-white shadow-sm border-0 hover:shadow-md transition-shadow">
-        <template #content>
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-gray-600 text-sm font-medium">Total Procesos</p>
-              <p class="text-3xl font-bold text-gray-900">{{ procesos.length }}</p>
-            </div>
-            <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-              <i class="pi pi-calendar text-blue-600 text-xl"></i>
-            </div>
-          </div>
-        </template>
-      </Card>
-
-      <Card class="bg-white shadow-sm border-0 hover:shadow-md transition-shadow">
-        <template #content>
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-gray-600 text-sm font-medium">Postulantes</p>
-              <p class="text-3xl font-bold text-gray-900">{{ postulantes.length }}</p>
-            </div>
-            <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-              <i class="pi pi-users text-green-600 text-xl"></i>
-            </div>
-          </div>
-        </template>
-      </Card>
-
-      <Card class="bg-white shadow-sm border-0 hover:shadow-md transition-shadow">
-        <template #content>
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-gray-600 text-sm font-medium">Votos emitidos</p>
-              <p class="text-3xl font-bold text-gray-900">
-                {{ participacion.votos_emitidos }}
-              </p>
-            </div>
-            <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-              <i class="pi pi-chart-pie text-purple-600 text-xl"></i>
-            </div>
-          </div>
-        </template>
-      </Card>
-    </div>
-
-    <div class="grid grid-cols-1 xl:grid-cols-4 gap-6">
-      <!-- Lista de procesos -->
-      <div class="xl:col-span-1">
-        <Card class="bg-white shadow-sm border-0 h-full">
-          <template #title>
-            <div class="flex justify-between items-center">
-              <h3 class="text-lg font-semibold text-gray-900">Procesos</h3>
-              <Button
-                icon="pi pi-plus"
-                class="p-button-primary p-button-rounded"
-                @click="openProcesoModal()"
-                v-tooltip.left="'Crear nuevo proceso'"
-              />
-            </div>
-          </template>
-          <template #content>
-            <div v-if="isLoading.procesos" class="flex flex-col items-center justify-center py-8 space-y-3">
-              <ProgressSpinner style="width: 40px; height: 40px" />
-              <p class="text-gray-500 text-sm">Cargando procesos...</p>
-            </div>
-
-            <div v-else class="space-y-3">
-              <div
-                v-for="proceso in procesos"
-                :key="proceso.id"
-                @click="selectProceso(proceso)"
-                class="p-4 border rounded-lg cursor-pointer transition-all duration-200 hover:shadow-md"
-                :class="selectedProceso?.id === proceso.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:border-gray-300'"
-              >
-                <div class="flex justify-between items-start">
-                  <div class="flex-1">
-                    <p class="font-semibold text-gray-900">Año: {{ proceso.ano }}</p>
-                    <p class="text-sm text-gray-600">{{ proceso.desde }} - {{ proceso.hasta }}</p>
-                  </div>
-                  <Tag
-                    :value="proceso.estado"
-                    :severity="({ Nuevo:'info', Abierto:'success', Cerrado:'warning', Concluido:'primary', Cancelado:'danger' }[proceso.estado]) || 'secondary'"
-                    rounded
-                  />
-                </div>
-                <div class="mt-2 flex justify-end">
-                  <Button
-                    icon="pi pi-pencil"
-                    class="p-button-text p-button-sm"
-                    @click.stop="openProcesoModal(proceso)"
-                  />
-                </div>
-              </div>
-
-              <div v-if="!procesos?.length" class="text-center py-8">
-                <i class="pi pi-inbox text-4xl text-gray-300 mb-2"></i>
-                <p class="text-gray-500">No hay procesos creados</p>
-              </div>
-            </div>
-          </template>
-        </Card>
+  <!-- Tema claro / blanco -->
+  <div class="min-h-screen flex bg-gray-100 text-gray-800">
+    <!-- SIDEBAR -->
+    <aside
+      class="hidden lg:flex lg:flex-col w-72 bg-white border-r border-gray-200 shadow-sm"
+    >
+      <div class="px-6 py-5 border-b border-gray-200 flex items-center gap-3">
+        <div
+          class="w-10 h-10 rounded-xl bg-blue-100 border border-blue-200 flex items-center justify-center"
+        >
+          <i class="pi pi-sitemap text-blue-600 text-xl" />
+        </div>
+        <div>
+          <p class="text-xs uppercase tracking-[0.2em] text-gray-500">Sistema POA</p>
+          <p class="font-semibold text-gray-900">Panel de Gestión POA</p>
+        </div>
       </div>
 
-      <!-- Panel derecho -->
-      <div class="xl:col-span-3 space-y-6">
-        <div v-if="selectedProceso">
-          <div v-if="isLoading.detalles" class="flex items-center justify-center h-96">
-            <ProgressSpinner />
+      <nav class="flex-1 overflow-y-auto px-4 py-4 space-y-2">
+        <p class="text-[11px] uppercase tracking-[0.18em] text-gray-500 px-2 mb-1">
+          Navegación
+        </p>
+
+        <button class="nav-item" @click="scrollToSection('resumen')">
+          <i class="pi pi-home mr-3" />
+          Resumen general
+        </button>
+
+        <button class="nav-item" @click="scrollToSection('procesos')">
+          <i class="pi pi-calendar mr-3" />
+          POA / Periodos
+        </button>
+
+        <button class="nav-item" @click="scrollToSection('participacion')">
+          <i class="pi pi-chart-pie mr-3" />
+          Avance del POA
+        </button>
+
+        <button class="nav-item" @click="scrollToSection('postulantes')">
+          <i class="pi pi-list mr-3" />
+          Registros del POA
+        </button>
+
+        <div class="mt-6 px-2 py-3 rounded-xl bg-blue-50 border border-blue-200">
+          <p class="text-xs text-blue-700 font-semibold mb-1">
+            POA seleccionado
+          </p>
+          <p class="text-sm text-gray-900 font-medium truncate">
+            {{ selectedProceso ? `Año ${selectedProceso.ano}` : 'Ninguno seleccionado' }}
+          </p>
+          <p class="text-[11px] text-gray-500 mt-1">
+            Selecciona un periodo POA para ver su ejecución.
+          </p>
+        </div>
+      </nav>
+
+      <div class="px-4 py-4 border-t border-gray-200">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center">
+            <i class="pi pi-user text-gray-700" />
+          </div>
+          <div class="flex-1">
+            <p class="text-xs text-gray-500 uppercase tracking-[0.14em]">
+              Usuario
+            </p>
+            <p class="text-sm font-semibold text-gray-900 truncate">
+              Admin Cultura
+            </p>
+          </div>
+          <Button
+            icon="pi pi-sign-out"
+            class="p-button-text p-button-rounded p-button-sm text-gray-500 hover:text-red-500"
+            v-tooltip.left="'Cerrar sesión'"
+          />
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- TOPBAR -->
+      <header
+        class="h-16 border-b border-gray-200 px-4 lg:px-8 flex items-center justify-between bg-white shadow-sm"
+      >
+        <div class="flex items-center gap-3">
+          <button
+            class="inline-flex lg:hidden items-center justify-center w-9 h-9 rounded-full border border-gray-300 bg-white"
+            @click="scrollToSection('resumen')"
+          >
+            <i class="pi pi-bars text-gray-700 text-sm" />
+          </button>
+          <div>
+            <p class="text-xs uppercase tracking-[0.18em] text-gray-500">
+              Ministerio de Cultura
+            </p>
+            <h1 class="text-lg font-semibold text-gray-900">
+              Panel de Gestión del POA Institucional
+            </h1>
+          </div>
+        </div>
+
+        <div class="hidden md:flex items-center gap-4">
+          <div class="text-right">
+            <p class="text-[11px] text-gray-500 uppercase tracking-[0.16em]">Estado</p>
+            <p class="text-sm text-emerald-600 font-medium flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              En línea
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <!-- CONTENT -->
+      <main class="flex-1 overflow-y-auto px-4 lg:px-8 py-6 space-y-8">
+        <!-- RESUMEN -->
+        <section id="resumen" class="space-y-4">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div>
+              <p class="text-xs uppercase tracking-[0.18em] text-gray-500">
+                Resumen ejecutivo
+              </p>
+              <h2 class="text-xl md:text-2xl font-semibold text-gray-900">
+                Visión general del Plan Operativo Anual
+              </h2>
+              <p class="text-sm text-gray-600 mt-1 max-w-xl">
+                Visualiza los periodos POA, su avance y los registros asociados (actividades,
+                responsables, etc.) en tiempo real.
+              </p>
+            </div>
+
+            <div
+              class="flex items-center gap-3 px-4 py-3 rounded-2xl border border-green-300 bg-green-50"
+            >
+              <div
+                class="w-9 h-9 rounded-full bg-green-100 border border-green-300 flex items-center justify-center"
+              >
+                <i class="pi pi-bell text-green-700" />
+              </div>
+              <div class="text-xs">
+                <p class="text-green-700 font-semibold">
+                  {{ procesosAbiertos }} periodo(s) POA abierto(s)
+                </p>
+                <p class="text-gray-600">
+                  Revisa metas, actividades y ejecución.
+                </p>
+              </div>
+            </div>
           </div>
 
-          <div v-else class="space-y-6">
-            <!-- Participación (reemplaza “Resultados”) -->
-            <Card class="bg-white shadow-sm border-0">
+          <!-- KPI CARDS -->
+          <div
+            class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6 mt-3"
+          >
+            <!-- Procesos / POA -->
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-icon-blue">
+                <i class="pi pi-calendar" />
+              </div>
+              <div>
+                <p class="kpi-label">Total POA / periodos</p>
+                <p class="kpi-value">{{ procesos.length }}</p>
+              </div>
+            </div>
+
+            <!-- Procesos abiertos -->
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-icon-emerald">
+                <i class="pi pi-play" />
+              </div>
+              <div>
+                <p class="kpi-label">POA activos</p>
+                <p class="kpi-value">{{ procesosAbiertos }}</p>
+              </div>
+            </div>
+
+            <!-- Registros (usando postulantes como entidad genérica del POA) -->
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-icon-violet">
+                <i class="pi pi-database" />
+              </div>
+              <div>
+                <p class="kpi-label">Registros del POA</p>
+                <p class="kpi-value">{{ postulantes.length }}</p>
+              </div>
+            </div>
+
+            <!-- Avance global -->
+            <div class="kpi-card">
+              <div class="kpi-icon kpi-icon-amber">
+                <i class="pi pi-chart-line" />
+              </div>
+              <div>
+                <p class="kpi-label">Avance global estimado</p>
+                <p class="kpi-value">
+                  {{ participacion.porcentaje }}<span class="text-base">%</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- BLOQUE CENTRAL: POA + AVANCE -->
+        <section
+          id="procesos"
+          class="grid grid-cols-1 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-6 mt-4"
+        >
+          <!-- Lista de POA / procesos -->
+          <Card
+            class="bg-white border border-gray-200 rounded-2xl shadow-sm"
+          >
+            <template #title>
+              <div class="flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                  <div
+                    class="w-8 h-8 rounded-xl bg-blue-100 border border-blue-200 flex items-center justify-center"
+                  >
+                    <i class="pi pi-calendar text-blue-600 text-sm" />
+                  </div>
+                  <div>
+                    <h3 class="text-sm font-semibold text-gray-900">
+                      Periodos del Plan Operativo Anual
+                    </h3>
+                    <p class="text-xs text-gray-500">
+                      Crea, edita y selecciona el periodo POA activo.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  icon="pi pi-plus"
+                  class="p-button-rounded p-button-sm bg-blue-600 border-0 hover:bg-blue-500"
+                  @click="openProcesoModal()"
+                  v-tooltip.left="'Crear nuevo periodo POA'"
+                />
+              </div>
+            </template>
+
+            <template #content>
+              <div v-if="isLoading.procesos" class="flex flex-col items-center py-8 space-y-3">
+                <ProgressSpinner style="width: 40px; height: 40px" />
+                <p class="text-gray-500 text-sm">Cargando periodos POA...</p>
+              </div>
+
+              <div v-else class="space-y-3">
+                <div
+                  v-for="proceso in procesos"
+                  :key="proceso.id"
+                  @click="selectProceso(proceso)"
+                  class="rounded-xl border transition-all duration-200 cursor-pointer group px-4 py-3 bg-white"
+                  :class="selectedProceso?.id === proceso.id
+                    ? 'border-blue-400 bg-blue-50 shadow-sm'
+                    : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'"
+                >
+                  <div class="flex justify-between items-start">
+                    <div class="flex-1">
+                      <div class="flex items-center gap-2">
+                        <p class="font-semibold text-gray-900">
+                          POA {{ proceso.ano }}
+                        </p>
+                        <span
+                          class="text-[10px] px-2 py-0.5 rounded-full border border-gray-300 text-gray-600 uppercase tracking-[0.18em]"
+                        >
+                          ID {{ proceso.id }}
+                        </span>
+                      </div>
+                      <p class="text-xs text-gray-500 mt-0.5">
+                        {{ proceso.desde }} — {{ proceso.hasta }}
+                      </p>
+                    </div>
+                    <Tag
+                      :value="proceso.estado"
+                      :severity="({ Nuevo:'info', Abierto:'success', Cerrado:'warning', Concluido:'primary', Cancelado:'danger' }[proceso.estado]) || 'secondary'"
+                      rounded
+                      class="text-[10px]"
+                    />
+                  </div>
+                  <div class="mt-2 flex justify-end">
+                    <Button
+                      icon="pi pi-pencil"
+                      class="p-button-text p-button-sm text-gray-500 hover:text-blue-600"
+                      @click.stop="openProcesoModal(proceso)"
+                      v-tooltip.top="'Editar periodo POA'"
+                    />
+                  </div>
+                </div>
+
+                <div
+                  v-if="!procesos?.length"
+                  class="border border-dashed border-gray-300 rounded-xl py-8 text-center"
+                >
+                  <i class="pi pi-inbox text-3xl text-gray-400 mb-2" />
+                  <p class="text-gray-600 text-sm">
+                    No hay periodos POA registrados aún.
+                  </p>
+                  <p class="text-xs text-gray-500">
+                    Crea el primero para iniciar la planificación.
+                  </p>
+                </div>
+              </div>
+            </template>
+          </Card>
+
+          <!-- AVANCE / PARTICIPACIÓN -->
+          <section id="participacion" class="space-y-3">
+            <Card
+              class="bg-white border border-gray-200 rounded-2xl shadow-sm"
+            >
               <template #title>
                 <div class="flex items-center justify-between">
-                  <div class="flex items-center space-x-3">
-                    <i class="pi pi-chart-pie text-xl text-emerald-600"></i>
+                  <div class="flex items-center gap-3">
+                    <div
+                      class="w-9 h-9 rounded-xl bg-green-100 border border-green-300 flex items-center justify-center"
+                    >
+                      <i class="pi pi-chart-pie text-green-700" />
+                    </div>
                     <div>
-                      <h3 class="text-lg font-semibold text-gray-900">Participación</h3>
-                      <p class="text-sm text-gray-600">Proceso {{ selectedProceso.ano }}</p>
+                      <h3 class="text-sm font-semibold text-gray-900">
+                        Avance del POA
+                      </h3>
+                      <p class="text-xs text-gray-500">
+                        Seguimiento del periodo
+                        <span v-if="selectedProceso"> {{ selectedProceso.ano }}</span>.
+                      </p>
                     </div>
                   </div>
-                  <div class="flex items-center space-x-2 px-3 py-1 bg-green-100 rounded-full">
-                    <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                    <span class="text-green-700 text-sm font-medium">En vivo</span>
+                  <div
+                    class="flex items-center gap-2 px-3 py-1 rounded-full bg-green-50 border border-green-300"
+                  >
+                    <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                    <span class="text-[11px] text-green-700 font-medium">Monitoreo activo</span>
                   </div>
                 </div>
               </template>
@@ -473,211 +686,294 @@ onBeforeUnmount(() => {
                         type="doughnut"
                         :data="participacionChartData"
                         :options="chartOptions"
-                        class="w-80 h-80"
+                        class="w-72 h-72 md:w-80 md:h-80"
                       />
-                      <div class="absolute inset-0 flex flex-col items-center justify-center">
-                        <div class="text-3xl font-bold text-gray-900">{{ participacion.porcentaje }}%</div>
-                        <div class="text-sm text-gray-600">Participación</div>
+                      <div
+                        class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none"
+                      >
+                        <div class="text-4xl font-extrabold text-green-600">
+                          {{ participacion.porcentaje }}%
+                        </div>
+                        <div class="text-xs uppercase tracking-[0.18em] text-gray-500">
+                          avance
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  <div class="space-y-3">
+                  <div class="space-y-4">
                     <div class="grid grid-cols-2 gap-3">
-                      <div class="bg-gray-50 rounded-lg p-4 border">
-                        <div class="text-sm text-gray-600">Votantes hábiles</div>
-                        <div class="text-2xl font-bold text-gray-900">{{ participacion.total_votantes }}</div>
+                      <div class="stat-card">
+                        <p class="stat-label">Metas definidas</p>
+                        <p class="stat-value">{{ participacion.total_votantes }}</p>
                       </div>
-                      <div class="bg-gray-50 rounded-lg p-4 border">
-                        <div class="text-sm text-gray-600">Votos emitidos</div>
-                        <div class="text-2xl font-bold text-gray-900">{{ participacion.votos_emitidos }}</div>
+                      <div class="stat-card">
+                        <p class="stat-label">Metas cumplidas</p>
+                        <p class="stat-value">{{ participacion.votos_emitidos }}</p>
                       </div>
-                      <div class="bg-gray-50 rounded-lg p-4 border">
-                        <div class="text-sm text-gray-600">Pendientes</div>
-                        <div class="text-2xl font-bold text-gray-900">{{ participacion.pendientes }}</div>
+                      <div class="stat-card">
+                        <p class="stat-label">Metas pendientes</p>
+                        <p class="stat-value">{{ participacion.pendientes }}</p>
                       </div>
-                      <div class="bg-gray-50 rounded-lg p-4 border">
-                        <div class="text-sm text-gray-600">Participación</div>
-                        <div class="text-2xl font-bold text-gray-900">{{ participacion.porcentaje }}%</div>
+                      <div class="stat-card">
+                        <p class="stat-label">Avance global</p>
+                        <p class="stat-value">
+                          {{ participacion.porcentaje }}%
+                        </p>
                       </div>
+                    </div>
+
+                    <div class="border border-green-200 rounded-xl p-3 bg-green-50">
+                      <p class="text-[11px] uppercase tracking-[0.16em] text-green-700 mb-1">
+                        Sugerencia
+                      </p>
+                      <p class="text-xs text-gray-700 leading-relaxed">
+                        Si el avance del POA queda por debajo del objetivo institucional,
+                        considera ajustar cronogramas, responsables o recursos para mejorar la ejecución.
+                      </p>
                     </div>
                   </div>
                 </div>
               </template>
             </Card>
+          </section>
+        </section>
 
-            <!-- Postulantes -->
-            <Card class="bg-white shadow-sm border-0">
-              <template #title>
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center space-x-3">
-                    <i class="pi pi-users text-xl text-blue-600"></i>
-                    <div>
-                      <h3 class="text-lg font-semibold text-gray-900">Postulantes</h3>
-                      <p class="text-sm text-gray-600">{{ postulantes.length }} candidatos registrados</p>
-                    </div>
-                  </div>
-                  <Button
-                    icon="pi pi-user-plus"
-                    label="Agregar"
-                    class="p-button-primary"
-                    @click="openPostulanteModal()"
-                  />
-                </div>
-              </template>
+        <!-- REGISTROS DEL POA (antes “postulantes”) -->
+        <section id="postulantes" class="space-y-4">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <p class="text-xs uppercase tracking-[0.18em] text-gray-500">
+                Detalle del POA
+              </p>
+              <h2 class="text-lg md:text-xl font-semibold text-gray-900">
+                Registros asociados al periodo POA seleccionado
+              </h2>
+              <p class="text-sm text-gray-600 max-w-xl">
+                Usa estos registros para representar actividades, responsables, unidades ejecutoras u otros elementos del POA.
+              </p>
+            </div>
+            <Button
+              icon="pi pi-plus"
+              label="Agregar registro"
+              class="p-button-sm bg-blue-600 border-0 hover:bg-blue-500"
+              @click="openPostulanteModal()"
+            />
+          </div>
 
-              <template #content>
-                <DataTable
-                  :value="postulantes"
-                  class="p-datatable-sm"
-                  responsiveLayout="scroll"
-                  stripedRows
-                  :paginator="postulantes.length > 5"
-                  :rows="5"
-                >
-                  <Column header="Foto" style="width: 80px">
-                    <template #body="slotProps">
+          <Card class="bg-white border border-gray-200 rounded-2xl shadow-sm">
+            <template #content>
+              <DataTable
+                :value="postulantes"
+                class="p-datatable-sm text-sm"
+                responsiveLayout="scroll"
+                stripedRows
+                :paginator="postulantes.length > 6"
+                :rows="6"
+              >
+                <Column header="Imagen" style="width: 90px">
+                  <template #body="slotProps">
+                    <div class="flex items-center justify-center">
                       <img
                         :src="slotProps.data.foto_url || '/img/avatar-placeholder.png'"
-                        alt="Foto"
-                        style="width:48px;height:48px;object-fit:cover;border-radius:6px;border:1px solid #e5e7eb;"
+                        alt="Imagen"
+                        class="w-11 h-11 object-cover rounded-lg border border-gray-300 bg-gray-100"
                       />
-                    </template>
-                  </Column>
-
-                  <Column field="nombre_completo" header="Nombre Completo" class="font-medium" />
-
-                  <Column field="grupo_ocupacional" header="Grupo">
-                    <template #body="slotProps">
-                      <Tag :value="`Grupo ${slotProps.data.grupo_ocupacional}`" severity="info" />
-                    </template>
-                  </Column>
-
-                  <Column field="valores" header="Valores">
-                    <template #body="slotProps">
-                      <div class="flex flex-wrap gap-1">
-                        <Tag
-                          v-for="valor in (slotProps.data.valores || [])"
-                          :key="valor"
-                          :value="valor"
-                          severity="secondary"
-                          rounded
-                        />
-                        <span v-if="!slotProps.data.valores?.length" class="text-gray-400 text-sm">—</span>
-                      </div>
-                    </template>
-                  </Column>
-
-                  <Column header="Acciones" style="width: 180px">
-                    <template #body="slotProps">
-                      <div class="flex space-x-2">
-                        <Button
-                          icon="pi pi-pencil"
-                          class="p-button-text p-button-sm"
-                          v-tooltip="'Editar'"
-                          @click="openPostulanteModal(slotProps.data)"
-                        />
-                        <Button
-                          icon="pi pi-camera"
-                          class="p-button-text p-button-sm"
-                          v-tooltip="'Cambiar foto'"
-                          @click="() => { openPostulanteModal(slotProps.data); }"
-                        />
-                        <Button
-                          icon="pi pi-trash"
-                          class="p-button-text p-button-sm p-button-danger"
-                          v-tooltip="'Eliminar'"
-                          @click="handleDeletePostulante(slotProps.data.id)"
-                        />
-                      </div>
-                    </template>
-                  </Column>
-
-                  <template #empty>
-                    <div class="text-center py-8">
-                      <i class="pi pi-user-plus text-4xl text-gray-200 mb-2"></i>
-                      <p class="text-gray-500">No hay postulantes registrados</p>
                     </div>
                   </template>
-                </DataTable>
-              </template>
-            </Card>
-          </div>
-        </div>
+                </Column>
 
-        <Card v-else class="bg-white shadow-sm border-0 h-96 flex items-center justify-center">
-          <template #content>
-            <div class="text-center">
-              <div class="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-4 mx-auto">
-                <i class="pi pi-search text-3xl text-gray-400"></i>
-              </div>
-              <h3 class="text-lg font-semibold text-gray-900 mb-2">Selecciona un Proceso</h3>
-              <p class="text-gray-600">Elige un proceso electoral para ver sus detalles y gestionar postulantes.</p>
-            </div>
-          </template>
-        </Card>
-      </div>
+                <Column field="nombre_completo" header="Nombre / Actividad">
+                  <template #body="slotProps">
+                    <div class="flex flex-col">
+                      <span class="font-medium text-gray-900">
+                        {{ slotProps.data.nombre_completo }}
+                      </span>
+                      <span class="text-[11px] text-gray-500">
+                        {{ slotProps.data.cargo || 'Sin detalle adicional' }}
+                      </span>
+                    </div>
+                  </template>
+                </Column>
+
+                <Column field="grupo_ocupacional" header="Grupo" style="width: 120px">
+                  <template #body="slotProps">
+                    <Tag
+                      :value="`Grupo ${slotProps.data.grupo_ocupacional}`"
+                      severity="info"
+                      class="text-[11px]"
+                    />
+                  </template>
+                </Column>
+
+                <Column field="valores" header="Etiquetas / Valores">
+                  <template #body="slotProps">
+                    <div class="flex flex-wrap gap-1">
+                      <Tag
+                        v-for="valor in (slotProps.data.valores || [])"
+                        :key="valor"
+                        :value="valor"
+                        severity="secondary"
+                        rounded
+                        class="text-[10px]"
+                      />
+                      <span
+                        v-if="!slotProps.data.valores?.length"
+                        class="text-gray-400 text-xs"
+                      >
+                        —
+                      </span>
+                    </div>
+                  </template>
+                </Column>
+
+                <Column header="Acciones" style="width: 210px">
+                  <template #body="slotProps">
+                    <div class="flex gap-2 justify-end">
+                      <Button
+                        icon="pi pi-pencil"
+                        class="p-button-text p-button-sm text-gray-600 hover:text-blue-600"
+                        v-tooltip="'Editar'"
+                        @click="openPostulanteModal(slotProps.data)"
+                      />
+                      <Button
+                        icon="pi pi-camera"
+                        class="p-button-text p-button-sm text-gray-600 hover:text-emerald-600"
+                        v-tooltip="'Actualizar imagen'"
+                        @click="() => { openPostulanteModal(slotProps.data); }"
+                      />
+                      <Button
+                        icon="pi pi-trash"
+                        class="p-button-text p-button-sm text-red-500 hover:bg-red-50"
+                        v-tooltip="'Eliminar'"
+                        @click="handleDeletePostulante(slotProps.data.id)"
+                      />
+                    </div>
+                  </template>
+                </Column>
+
+                <template #empty>
+                  <div class="text-center py-10">
+                    <i class="pi pi-folder-open text-4xl text-gray-300 mb-3" />
+                    <p class="text-gray-600 text-sm">
+                      No hay registros asociados al periodo POA seleccionado.
+                    </p>
+                    <p class="text-xs text-gray-500">
+                      Agrega el primero para comenzar el seguimiento detallado.
+                    </p>
+                  </div>
+                </template>
+              </DataTable>
+            </template>
+          </Card>
+        </section>
+      </main>
     </div>
 
-    <!-- Modal Proceso -->
+    <!-- MODAL PROCESO / POA -->
     <Dialog
       v-model:visible="showProcesoModal"
-      :header="formProceso.id ? 'Editar Proceso' : 'Nuevo Proceso'"
+      :header="formProceso.id ? 'Editar periodo POA' : 'Nuevo periodo POA'"
       :modal="true"
       class="w-full max-w-md mx-4"
     >
       <div class="space-y-4 p-2">
         <div>
-          <label for="ano" class="block text-sm font-medium text-gray-700 mb-2">Año del Proceso</label>
-          <InputText id="ano" v-model.number="formProceso.ano" type="number" class="w-full" />
+          <label for="ano" class="block text-sm font-medium text-gray-800 mb-2"
+            >Año del periodo</label
+          >
+          <InputText
+            id="ano"
+            v-model.number="formProceso.ano"
+            type="number"
+            class="w-full"
+          />
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label for="desde" class="block text-sm font-medium text-gray-700 mb-2">Fecha de Inicio</label>
-            <Calendar id="desde" v-model="formProceso.desde" dateFormat="yy-mm-dd" class="w-full" />
+            <label for="desde" class="block text-sm font-medium text-gray-800 mb-2"
+              >Fecha de inicio</label
+            >
+            <Calendar
+              id="desde"
+              v-model="formProceso.desde"
+              dateFormat="yy-mm-dd"
+              class="w-full"
+            />
           </div>
           <div>
-            <label for="hasta" class="block text-sm font-medium text-gray-700 mb-2">Fecha de Cierre</label>
-            <Calendar id="hasta" v-model="formProceso.hasta" dateFormat="yy-mm-dd" class="w-full" />
+            <label for="hasta" class="block text-sm font-medium text-gray-800 mb-2"
+              >Fecha de cierre</label
+            >
+            <Calendar
+              id="hasta"
+              v-model="formProceso.hasta"
+              dateFormat="yy-mm-dd"
+              class="w-full"
+            />
           </div>
         </div>
         <div>
-          <label for="estado" class="block text-sm font-medium text-gray-700 mb-2">Estado</label>
-          <Dropdown id="estado" v-model="formProceso.estado" :options="['Cerrado', 'Abierto']" class="w-full" />
+          <label for="estado" class="block text-sm font-medium text-gray-800 mb-2"
+            >Estado</label
+          >
+          <Dropdown
+            id="estado"
+            v-model="formProceso.estado"
+            :options="['Cerrado', 'Abierto']"
+            class="w-full"
+          />
         </div>
       </div>
       <template #footer>
-        <Button label="Cancelar" icon="pi pi-times" class="p-button-text" @click="showProcesoModal = false" />
-        <Button label="Guardar" icon="pi pi-check" class="p-button-primary" @click="handleSaveProceso" />
+        <Button
+          label="Cancelar"
+          icon="pi pi-times"
+          class="p-button-text"
+          @click="showProcesoModal = false"
+        />
+        <Button
+          label="Guardar"
+          icon="pi pi-check"
+          class="p-button-primary"
+          @click="handleSaveProceso"
+        />
       </template>
     </Dialog>
 
-    <!-- Modal Postulante (con foto) -->
+    <!-- MODAL REGISTRO POA (antes Postulante) -->
     <Dialog
       v-model:visible="showPostulanteModal"
-      :header="formPostulante.id ? 'Editar Postulante' : 'Nuevo Postulante'"
+      :header="formPostulante.id ? 'Editar registro del POA' : 'Nuevo registro del POA'"
       :modal="true"
       class="w-full max-w-2xl mx-4"
     >
       <div class="space-y-4 p-2">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <!-- Columna foto -->
+          <!-- Columna imagen -->
           <div class="md:col-span-1">
             <div class="flex flex-col items-center">
-              <div class="w-32 h-32 rounded-lg border border-gray-200 overflow-hidden bg-gray-50 mb-3">
+              <div
+                class="w-32 h-32 rounded-lg border border-gray-300 overflow-hidden bg-gray-100 mb-3"
+              >
                 <img
                   v-if="fotoPreview"
                   :src="fotoPreview"
                   alt="Previsualización"
                   class="w-full h-full object-cover"
                 />
-                <div v-else class="w-full h-full flex items-center justify-center text-gray-400">
-                  <i class="pi pi-image text-3xl"></i>
+                <div
+                  v-else
+                  class="w-full h-full flex items-center justify-center text-gray-400"
+                >
+                  <i class="pi pi-image text-3xl" />
                 </div>
               </div>
-              <label class="p-button p-button-outlined p-button-sm cursor-pointer">
-                <i class="pi pi-upload mr-2"></i>
-                <span>Seleccionar foto</span>
+              <label
+                class="p-button p-button-outlined p-button-sm cursor-pointer !border-gray-400 !text-gray-700"
+              >
+                <i class="pi pi-upload mr-2" />
+                <span>Seleccionar imagen</span>
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
@@ -687,11 +983,10 @@ onBeforeUnmount(() => {
               </label>
               <p class="text-xs text-gray-500 mt-2">JPG/PNG/WebP máx. 2MB</p>
 
-              <!-- Botón para actualizar SÓLO la foto -->
               <Button
                 icon="pi pi-cloud-upload"
-                label="Actualizar foto"
-                class="mt-3"
+                label="Actualizar imagen"
+                class="mt-3 p-button-sm bg-emerald-600 border-0 hover:bg-emerald-500"
                 :loading="isUploadingFoto"
                 :disabled="!formPostulante.id || !fotoFile || isUploadingFoto"
                 @click="uploadSoloFoto"
@@ -703,37 +998,90 @@ onBeforeUnmount(() => {
           <div class="md:col-span-2 space-y-3">
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div class="md:col-span-2">
-                <label for="nombre" class="block text-sm font-medium text-gray-700 mb-2">Nombre Completo</label>
-                <InputText id="nombre" v-model="formPostulante.nombre_completo" class="w-full" />
+                <label
+                  for="nombre"
+                  class="block text-sm font-medium text-gray-800 mb-2"
+                  >Nombre / Actividad</label
+                >
+                <InputText
+                  id="nombre"
+                  v-model="formPostulante.nombre_completo"
+                  class="w-full"
+                />
               </div>
               <div>
-                <label for="grupo" class="block text-sm font-medium text-gray-700 mb-2">Grupo</label>
-                <Dropdown id="grupo" v-model="formPostulante.grupo_ocupacional" :options="grupoOcupacionalOptions" class="w-full" />
+                <label
+                  for="grupo"
+                  class="block text-sm font-medium text-gray-800 mb-2"
+                  >Grupo</label
+                >
+                <Dropdown
+                  id="grupo"
+                  v-model="formPostulante.grupo_ocupacional"
+                  :options="grupoOcupacionalOptions"
+                  class="w-full"
+                />
               </div>
             </div>
 
             <div>
-              <label for="cargo" class="block text-sm font-medium text-gray-700 mb-2">Cargo o Posición</label>
+              <label
+                for="cargo"
+                class="block text-sm font-medium text-gray-800 mb-2"
+                >Descripción / Detalle</label
+              >
               <InputText id="cargo" v-model="formPostulante.cargo" class="w-full" />
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label for="email" class="block text-sm font-medium text-gray-700 mb-2">Correo Electrónico</label>
-                <InputText id="email" v-model="formPostulante.email" type="email" class="w-full" />
+                <label
+                  for="email"
+                  class="block text-sm font-medium text-gray-800 mb-2"
+                  >Correo / contacto (opcional)</label
+                >
+                <InputText
+                  id="email"
+                  v-model="formPostulante.email"
+                  type="email"
+                  class="w-full"
+                />
               </div>
               <div>
-                <label for="telefono" class="block text-sm font-medium text-gray-700 mb-2">Teléfono</label>
-                <InputText id="telefono" v-model="formPostulante.telefono" class="w-full" />
+                <label
+                  for="telefono"
+                  class="block text-sm font-medium text-gray-800 mb-2"
+                  >Teléfono (opcional)</label
+                >
+                <InputText
+                  id="telefono"
+                  v-model="formPostulante.telefono"
+                  class="w-full"
+                />
               </div>
             </div>
 
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-3">Valores Representados</label>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-48 overflow-y-auto">
-                <div v-for="valor in valoresOptions" :key="valor" class="flex items-center">
-                  <Checkbox v-model="formPostulante.valores" :inputId="valor" name="valor" :value="valor" class="mr-2" />
-                  <label :for="valor">{{ valor }}</label>
+              <label class="block text-sm font-medium text-gray-800 mb-3"
+                >Etiquetas / Valores asociados</label
+              >
+              <div
+                class="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-48 overflow-y-auto pr-1"
+              >
+                <div
+                  v-for="valor in valoresOptions"
+                  :key="valor"
+                  class="flex items-center gap-2"
+                >
+                  <Checkbox
+                    v-model="formPostulante.valores"
+                    :inputId="valor"
+                    name="valor"
+                    :value="valor"
+                  />
+                  <label :for="valor" class="text-xs text-gray-800">
+                    {{ valor }}
+                  </label>
                 </div>
               </div>
             </div>
@@ -742,9 +1090,64 @@ onBeforeUnmount(() => {
       </div>
 
       <template #footer>
-        <Button label="Cancelar" icon="pi pi-times" class="p-button-text" @click="showPostulanteModal = false" />
-        <Button label="Guardar" icon="pi pi-check" class="p-button-primary" @click="handleSavePostulante" />
+        <Button
+          label="Cancelar"
+          icon="pi pi-times"
+          class="p-button-text"
+          @click="showPostulanteModal = false"
+        />
+        <Button
+          label="Guardar"
+          icon="pi pi-check"
+          class="p-button-primary"
+          @click="handleSavePostulante"
+        />
       </template>
     </Dialog>
   </div>
 </template>
+
+<style scoped>
+.nav-item {
+  @apply w-full flex items-center px-3 py-2.5 rounded-xl text-sm
+    text-gray-700 hover:bg-gray-100 hover:text-gray-900 transition-colors;
+}
+
+.kpi-card {
+  @apply flex items-center justify-between gap-3 px-4 py-4 rounded-2xl
+    bg-white border border-gray-200 shadow-sm;
+}
+
+.kpi-icon {
+  @apply w-10 h-10 rounded-xl flex items-center justify-center border;
+}
+.kpi-icon-blue {
+  @apply bg-blue-50 border-blue-200 text-blue-600;
+}
+.kpi-icon-emerald {
+  @apply bg-emerald-50 border-emerald-200 text-emerald-700;
+}
+.kpi-icon-violet {
+  @apply bg-violet-50 border-violet-200 text-violet-700;
+}
+.kpi-icon-amber {
+  @apply bg-amber-50 border-amber-200 text-amber-700;
+}
+
+.kpi-label {
+  @apply text-xs text-gray-500 uppercase tracking-[0.16em];
+}
+.kpi-value {
+  @apply text-2xl font-semibold text-gray-900 mt-1;
+}
+
+.stat-card {
+  @apply rounded-xl border border-gray-200 bg-white px-3 py-3;
+}
+.stat-label {
+  @apply text-xs text-gray-500;
+}
+.stat-value {
+  @apply text-xl font-semibold text-gray-900 mt-1;
+}
+</style>

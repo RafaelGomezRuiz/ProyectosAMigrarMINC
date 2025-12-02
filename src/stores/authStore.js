@@ -11,9 +11,10 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function login(credentials) {
     try {
-      // 👇 tu backend expone /api/admin/login (sin auth)
+      // ❌ antes: /api/admin/login  → causaba /api/api/admin/login
+      // ✔ ahora corregido:
       const { data } = await apiClient.post('/admin/login', credentials);
-      // Tymon/JWT suele devolver { access_token, token_type, user }
+
       token.value = data.access_token || data.token;
       tokenType.value = data.token_type || 'Bearer';
       user.value = data.user ?? null;
@@ -22,24 +23,18 @@ export const useAuthStore = defineStore('auth', () => {
       localStorage.setItem('token_type', tokenType.value);
       localStorage.setItem('user', JSON.stringify(user.value));
 
-      // (Opcional) Valida el token llamando a /admin/me
-      // await apiClient.get('/admin/me');
-
-      return !!token.value;
+      return true;
     } catch (err) {
       console.error('Login error:', err);
       return false;
     }
   }
 
-  /**
-   * @param {{server?: boolean}} [opts] - si server=false, no llama /logout
-   */
   async function logout(opts = {}) {
-    const server = opts.server !== false; // por defecto true
+    const server = opts.server !== false;
+
     try {
       if (server && token.value) {
-        // 👇 protegido por jwt.auth
         await apiClient.post('/admin/logout');
       }
     } catch (e) {
@@ -48,6 +43,7 @@ export const useAuthStore = defineStore('auth', () => {
       token.value = null;
       tokenType.value = 'Bearer';
       user.value = null;
+
       localStorage.removeItem('token');
       localStorage.removeItem('token_type');
       localStorage.removeItem('user');

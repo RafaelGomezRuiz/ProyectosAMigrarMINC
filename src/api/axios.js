@@ -1,7 +1,9 @@
 import axios from 'axios';
 
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'https://api-votacion-backend.azurewebsites.net/api',
+  // BASE CORRECTA: SOLO /api
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api',
+
   withCredentials: false,
   headers: { Accept: 'application/json' },
 });
@@ -11,8 +13,13 @@ const DBG = false;
 apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem('token');
   const tokenType = localStorage.getItem('token_type') || 'Bearer';
-  if (token) config.headers.Authorization = `${tokenType} ${token}`;
+
+  if (token) {
+    config.headers.Authorization = `${tokenType} ${token}`;
+  }
+
   if (DBG) console.debug('[HTTP]', config.method?.toUpperCase(), config.url, 'Auth?', !!token);
+
   return config;
 });
 
@@ -41,6 +48,7 @@ apiClient.interceptors.response.use(
           const { useAuthStore } = await import('../stores/authStore');
           await useAuthStore().logout({ server: false });
         } catch {}
+
         await redirectToLoginSPA();
         return Promise.reject(error);
       }
@@ -57,6 +65,7 @@ apiClient.interceptors.response.use(
 
       await redirectToLoginSPA();
     }
+
     return Promise.reject(error);
   }
 );
