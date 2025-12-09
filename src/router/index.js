@@ -43,6 +43,17 @@ export const routes = [
       requiresAuth: true
     }
   },
+    {
+    path: '/Departamentos',
+    name: 'Departamentos',
+    component: () => import('../views/DepartmentPOAView.vue'),
+    meta: {
+      label: 'Gestión de Departamentos',
+      icon: 'pi pi-chart-pie',
+      description: 'Gestión de departamentos institucional',
+      requiresAuth: true
+    }
+  },
   {
     path: '/StrategicAxis',
     name: 'StrategicAxis',
