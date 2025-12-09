@@ -2,17 +2,11 @@
 
 use Illuminate\Support\Facades\Route;
 
-// Controladores Admin
+// ==== Controladores Admin ====
 use App\Http\Controllers\Api\Admin\AuthController;
 use App\Http\Controllers\Api\Admin\UserController;
-use App\Http\Controllers\Api\Admin\EmpleadoHabilController;
-use App\Http\Controllers\Api\Admin\GestionVotosController;
-use App\Http\Controllers\Api\Admin\PostulanteController;
-use App\Http\Controllers\Api\Admin\ProcesoController;
-use App\Http\Controllers\Api\Admin\ResultadoController;
-use App\Http\Controllers\Api\Admin\VotosAdminController;
 
-// Controladores POA / MIGRACIÓN
+// ==== Controladores POA / MIGRACIÓN ====
 use App\Http\Controllers\Api\StrategicAxisController;
 use App\Http\Controllers\Api\StrategicObjectiveController;
 use App\Http\Controllers\Api\POAController;
@@ -21,15 +15,18 @@ use App\Http\Controllers\Api\ActivityController;
 use App\Http\Controllers\Api\IndicatorController;
 use App\Http\Controllers\Api\ProgressController;
 use App\Http\Controllers\Api\EvidenceController;
-use App\Http\Controllers\Api\VotacionController;
+use App\Http\Controllers\Api\DepartmentController;
+
+// ==== Dashboard ====
+use App\Http\Controllers\Api\DashboardController;
 
 /*
 |--------------------------------------------------------------------------
 | API Routes
 |--------------------------------------------------------------------------
-| Este es el archivo completo y funcional.
-| El login NO está protegido (correcto)
-| Las rutas protegidas usan auth:api (correcto)
+| Archivo completo, limpio y funcional.
+| - /api/admin/login (sin middleware)
+| - Resto protegido con auth:api (JWT)
 |--------------------------------------------------------------------------
 */
 
@@ -42,63 +39,84 @@ Route::prefix('admin')->name('admin.')->group(function () {
     */
     Route::post('/login', [AuthController::class, 'login']);
 
-
     /*
     |--------------------------------------------------------------------------
-    | RUTAS PROTEGIDAS (JWT + CARGA DE USUARIO)
+    | RUTAS PROTEGIDAS (JWT)
     |--------------------------------------------------------------------------
     */
     Route::middleware(['auth:api'])->group(function () {
 
-        // Autenticación
+        /*
+        |--------------------------------------------------------------------------
+        | AUTENTICACIÓN
+        |--------------------------------------------------------------------------
+        */
         Route::get('/me',      [AuthController::class, 'me']);
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::post('/refresh',[AuthController::class, 'refresh']);
 
-
         /*
         |--------------------------------------------------------------------------
-        | USUARIOS (CRUD) — SOLO ADMIN EN CONTROLLER
+        | USUARIOS (CRUD)
         |--------------------------------------------------------------------------
         */
         Route::apiResource('usuarios', UserController::class);
-
-        // Cambiar contraseña
         Route::post('usuarios/{usuario}/password', [UserController::class, 'changePassword']);
 
+        /*
+        |--------------------------------------------------------------------------
+        | DEPARTAMENTOS (UNIDADES EJECUTORAS)
+        |--------------------------------------------------------------------------
+        | type: misional / transversal
+        */
+        Route::apiResource('departments', DepartmentController::class);
 
         /*
         |--------------------------------------------------------------------------
-        | MÓDULOS DE POA / MIGRACIÓN
+        | MÓDULOS DE PLANIFICACIÓN (Ejes, Objetivos, POA, Productos, etc.)
         |--------------------------------------------------------------------------
         */
 
+        // Ejes estratégicos
         Route::apiResource('strategic-axes', StrategicAxisController::class);
+
+        // Objetivos estratégicos
         Route::apiResource('strategic-objectives', StrategicObjectiveController::class);
+
+        // POA (ya no tiene strategic_objective_id directo; los objetivos llegan via productos)
         Route::apiResource('poas', POAController::class);
 
+        // Productos: vinculados a POA, Objetivo Estratégico y Departamento
         Route::apiResource('products', ProductController::class);
-        Route::get('poas/{poa}/products', [ProductController::class, 'byPoa']);
 
+        // Actividades: vinculadas a productos y departamento responsable
         Route::apiResource('activities', ActivityController::class);
-        Route::apiResource('indicators', IndicatorController::class);
-        Route::apiResource('progresses', ProgressController::class);
-        Route::apiResource('evidences', EvidenceController::class);
 
+        // Indicadores
+        Route::apiResource('indicators', IndicatorController::class);
+
+        // Reportes de avance
+        Route::apiResource('progresses', ProgressController::class);
+
+        // Evidencias
+        Route::apiResource('evidences', EvidenceController::class);
 
         /*
         |--------------------------------------------------------------------------
-        | MÓDULOS COMPLEMENTARIOS (si los necesitas)
+        | DASHBOARD — ESTADÍSTICAS
+        | Endpoints reales:
+        |   GET /api/admin/dashboard/overview
+        |   GET /api/admin/dashboard/progress-by-axis
+        |   GET /api/admin/dashboard/monthly-progress
+        |   GET /api/admin/dashboard/delayed-activities
         |--------------------------------------------------------------------------
         */
-        Route::apiResource('empleados-habil', EmpleadoHabilController::class);
-        Route::apiResource('gestion-votos', GestionVotosController::class);
-        Route::apiResource('postulantes', PostulanteController::class);
-        Route::apiResource('procesos', ProcesoController::class);
-        Route::apiResource('resultados', ResultadoController::class);
-        Route::apiResource('votos-admin', VotosAdminController::class);
-        Route::apiResource('votaciones', VotacionController::class);
-
-    }); // END middleware auth:api
-
-}); // END prefix admin
+        Route::prefix('dashboard')->group(function () {
+            Route::get('/overview',           [DashboardController::class, 'overview']);
+            Route::get('/progress-by-axis',   [DashboardController::class, 'progressByAxis']);
+            Route::get('/monthly-progress',   [DashboardController::class, 'monthlyProgress']);
+            Route::get('/delayed-activities', [DashboardController::class, 'delayedActivities']);
+        });
+    });
+});
+// END prefix admin

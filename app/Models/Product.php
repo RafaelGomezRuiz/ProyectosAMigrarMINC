@@ -1,57 +1,77 @@
 <?php
 
-namespace App\Http\Controllers\Api\Admin;
+namespace App\Models;
 
-use App\Http\Controllers\Controller;
-use App\Models\Product;
-use Illuminate\Http\Request;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 
-class ProductController extends Controller
+class Product extends Model
 {
-    public function index(Request $request)
+    use HasFactory;
+
+    /**
+     * Tabla asociada.
+     */
+    protected $table = 'products';
+
+    /**
+     * Campos asignables en masa.
+     */
+    protected $fillable = [
+        'poa_id',
+        'strategic_objective_id',
+        'department_id',
+        'name',
+        'unit',
+        'target_value',
+        'budget_allocated',
+    ];
+
+    /**
+     * Casts de tipos para valores numéricos.
+     */
+    protected $casts = [
+        'target_value'      => 'decimal:2',
+        'budget_allocated'  => 'decimal:2',
+    ];
+
+    /**
+     * Un Producto pertenece a un POA.
+     */
+    public function poa()
     {
-        $query = Product::with(['poa.strategicObjective']);
-
-        if ($request->filled('poa_id')) {
-            $query->where('poa_id', $request->poa_id);
-        }
-
-        return response()->json($query->get());
+        return $this->belongsTo(POA::class, 'poa_id');
     }
 
-    public function store(Request $request)
+    /**
+     * Un Producto pertenece a un Objetivo Estratégico.
+     */
+    public function strategicObjective()
     {
-        $validated = $request->validate([
-            'poa_id' => 'required|exists:poas,id',
-            'name' => 'required|string',
-            'unit' => 'required|string',
-            'target_value' => 'required|numeric',
-            'budget_allocated' => 'required|numeric',
-        ]);
-
-        $product = Product::create($validated);
-
-        return response()->json($product->load('poa'), 201);
+        return $this->belongsTo(StrategicObjective::class, 'strategic_objective_id');
     }
 
-    public function update(Request $request, Product $product)
+    /**
+     * Acceso al Eje Estratégico (vía objetivo).
+     */
+    public function strategicAxis()
     {
-        $validated = $request->validate([
-            'poa_id' => 'sometimes|exists:poas,id',
-            'name' => 'sometimes|string',
-            'unit' => 'sometimes|string',
-            'target_value' => 'sometimes|numeric',
-            'budget_allocated' => 'sometimes|numeric',
-        ]);
-
-        $product->update($validated);
-
-        return response()->json($product->load('poa'));
+        return $this->strategicObjective?->strategicAxis;
     }
 
-    public function destroy(Product $product)
+    /**
+     * Unidad ejecutora principal del Producto.
+     */
+    public function department()
     {
-        $product->delete();
-        return response()->json(['message' => 'Producto eliminado']);
+        return $this->belongsTo(Department::class, 'department_id');
+    }
+
+    /**
+     * Un Producto tiene muchas Actividades.
+     */
+    public function activities()
+    {
+        return $this->hasMany(Activity::class, 'product_id');
     }
 }

@@ -12,15 +12,15 @@ class User extends Authenticatable implements JWTSubject
     use HasFactory, Notifiable;
 
     // --- ROLES ---
-    public const ROL_ADMIN = 'admin';
-    public const ROL_SUPERVISOR = 'supervisor';
+    public const ROLE_ADMIN      = 'admin';
+    public const ROLE_SUPERVISOR = 'supervisor';
 
     // --- CAMPOS ASIGNABLES ---
     protected $fillable = [
         'name',
         'email',
         'password',
-        'rol',
+        'role',   // 👈 aquí en inglés, igual que en la BD
     ];
 
     // --- CAMPOS OCULTOS ---
@@ -34,30 +34,21 @@ class User extends Authenticatable implements JWTSubject
     {
         return [
             'email_verified_at' => 'datetime',
-            // Laravel 10+ en adelante permite 'hashed' para hashear automáticamente
-            'password' => 'hashed',
+            'password'          => 'hashed',
         ];
     }
 
-    // ======================================================
-    //                MÉTODOS JWT OBLIGATORIOS
-    // ======================================================
+    // =============== MÉTODOS JWT ===============
 
-    /**
-     * Identificador que se guarda en el "sub" del token JWT.
-     */
     public function getJWTIdentifier()
     {
         return $this->getKey();
     }
 
-    /**
-     * Claims personalizados que se agregan al token.
-     */
     public function getJWTCustomClaims()
     {
         return [
-            'rol' => $this->rol,
+            'role' => $this->role,   // 👈 también 'role'
         ];
     }
 }

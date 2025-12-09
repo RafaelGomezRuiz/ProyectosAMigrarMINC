@@ -13,7 +13,7 @@ class UserController extends Controller
     /** Sólo admins pueden gestionar usuarios */
     protected function ensureAdmin(Request $request): void
     {
-        if ($request->user()->rol !== User::ROL_ADMIN) {
+        if ($request->user()->role !== User::ROLE_ADMIN) {
             abort(403, 'Solo los administradores pueden realizar esta acción.');
         }
     }
@@ -32,7 +32,7 @@ class UserController extends Controller
             $q->where(function ($qb) use ($search) {
                 $qb->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('rol', 'like', "%{$search}%");
+                    ->orWhere('role', 'like', "%{$search}%");
             });
         }
 
@@ -52,7 +52,7 @@ class UserController extends Controller
             'name'     => ['required', 'string', 'max:255'],
             'email'    => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'max:100', 'confirmed'], // password_confirmation
-            'rol'      => ['required', Rule::in([User::ROL_ADMIN, User::ROL_SUPERVISOR])],
+            'role'      => ['required', Rule::in([User::ROLE_ADMIN, User::ROLE_SUPERVISOR])],
         ]);
 
         $user = new User();
@@ -80,7 +80,7 @@ class UserController extends Controller
         $data = $request->validate([
             'name'     => ['sometimes', 'required', 'string', 'max:255'],
             'email'    => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($usuario->id)],
-            'rol'      => ['sometimes', 'required', Rule::in([User::ROL_ADMIN, User::ROL_SUPERVISOR])],
+            'rol'      => ['sometimes', 'required', Rule::in([User::ROLE_ADMIN, User::ROLE_SUPERVISOR])],
             // Si quieres permitir cambiar la contraseña aquí, déjalo opcional:
             'password' => ['nullable', 'string', 'min:8', 'max:100', 'confirmed'],
         ]);

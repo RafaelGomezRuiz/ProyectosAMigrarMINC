@@ -13,21 +13,12 @@ class POA extends Model
 
     protected $fillable = [
         'year',
-        'strategic_objective_id',
         'responsible_user_id',
-        'status'
+        'status',
     ];
 
     /**
-     * Relación: Un POA pertenece a un Objetivo Estratégico.
-     */
-    public function strategicObjective()
-    {
-        return $this->belongsTo(StrategicObjective::class, 'strategic_objective_id');
-    }
-
-    /**
-     * Relación: Un POA es responsabilidad de un Usuario.
+     * Relación: Un POA es responsabilidad de un Usuario (nivel global del POA).
      */
     public function responsibleUser()
     {
@@ -35,10 +26,46 @@ class POA extends Model
     }
 
     /**
-     * Relación: Un POA tiene muchos Productos.
+     * Relación: Un POA tiene muchos productos.
      */
     public function products()
     {
         return $this->hasMany(Product::class, 'poa_id');
+    }
+
+    /**
+     * Relación: Un POA tiene muchos Objetivos Estratégicos a través de los productos.
+     */
+    public function strategicObjectives()
+    {
+        return $this->hasManyThrough(
+            StrategicObjective::class, // Modelo destino
+            Product::class,            // Modelo intermedio
+            'poa_id',                  // FK en products -> poas.id
+            'id',                      // PK en strategic_objectives
+            'id',                      // PK en poas
+            'strategic_objective_id'   // FK en products -> strategic_objectives.id
+        )->distinct();
+    }
+
+    /**
+     * Relación: Un POA tiene muchos Ejes Estratégicos a través de los objetivos (vía productos).
+     */
+    public function strategicAxes()
+    {
+        return StrategicAxis::whereHas('objectives.products', function ($q) {
+            $q->where('poa_id', $this->id);
+        })->get();
+    }
+
+    /**
+     * Relación: Un POA tiene muchas unidades ejecutoras (departments) vía productos.
+     * (Si además usas la tabla pivote poa_department, esto es complementario).
+     */
+    public function departments()
+    {
+        return Department::whereHas('products', function ($q) {
+            $q->where('poa_id', $this->id);
+        })->get();
     }
 }

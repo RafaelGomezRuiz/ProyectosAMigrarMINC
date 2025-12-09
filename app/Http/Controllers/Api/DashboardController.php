@@ -91,31 +91,41 @@ class DashboardController extends Controller
     {
         $year = $request->input('year');
 
-        $axes = StrategicAxis::with(['objectives.poas.products.activities.progresses'])
-            ->get();
+        // Cargamos el árbol correcto: eje -> objetivos -> productos -> poa -> actividades -> progresos
+        $axes = StrategicAxis::with([
+            'objectives.products.poa',
+            'objectives.products.activities.progresses',
+        ])->get();
 
         $result = $axes->map(function (StrategicAxis $axis) use ($year) {
             $objectives = $axis->objectives;
 
-            // POAs filtrados por año si aplica
-            $poas = $objectives->flatMap(function ($obj) use ($year) {
-                return $obj->poas->when($year, function ($collection) use ($year) {
-                    return $collection->where('year', $year);
-                });
+            // 1) Productos del eje, filtrando por año del POA si aplica
+            $products = $objectives->flatMap(function ($objective) use ($year) {
+                $prods = $objective->products;
+
+                if ($year) {
+                    $prods = $prods->filter(function ($product) use ($year) {
+                        return $product->poa && (int)$product->poa->year === (int)$year;
+                    });
+                }
+
+                return $prods;
             });
 
-            $products = $poas->flatMap->products;
+            // 2) Actividades y progresos derivados de esos productos
             $activities = $products->flatMap->activities;
             $progresses = $activities->flatMap->progresses;
 
             return [
-                'axis_id'                  => $axis->id,
-                'axis_name'                => $axis->name,
-                'poas_count'               => $poas->count(),
-                'products_count'           => $products->count(),
-                'activities_count'         => $activities->count(),
-                'progress_reports_count'   => $progresses->count(),
-                'physical_advance_avg'     => $progresses->count()
+                'axis_id'                => $axis->id,
+                'axis_name'              => $axis->name,
+                'objectives_count'       => $objectives->count(),
+                'poas_count'             => $products->pluck('poa_id')->unique()->count(),
+                'products_count'         => $products->count(),
+                'activities_count'       => $activities->count(),
+                'progress_reports_count' => $progresses->count(),
+                'physical_advance_avg'   => $progresses->count()
                     ? round($progresses->avg('physical_advance'), 2)
                     : 0,
             ];
@@ -126,6 +136,7 @@ class DashboardController extends Controller
             'data'    => $result,
         ]);
     }
+
 
     /**
      * GET /api/dashboard/monthly-progress

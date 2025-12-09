@@ -22,8 +22,10 @@ class StrategicObjective extends Model
     /**
      * Relación: Un Objetivo tiene muchos POAs (generalmente uno por año).
      */
-    public function poas()
+    public function products()
     {
-        return $this->hasMany(POA::class);
+        return $this->hasMany(Product::class, 'strategic_objective_id');
     }
+
+
 }

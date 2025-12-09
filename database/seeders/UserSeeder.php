@@ -19,7 +19,7 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Kaking Choi',
                 'password' => Hash::make('password'), // La contraseña será "password"
-                'rol' => User::ROL_ADMIN, // Asigna el rol de administrador
+                'role' => User::ROLE_ADMIN, // Asigna el rol de administrador
             ]
         );
     }

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Storage;
 class Evidence extends Model
 {
     use HasFactory;
-
+protected $table = 'evidences';
     protected $fillable = ['progress_id', 'file_name', 'file_path', 'file_type'];
 
     /**

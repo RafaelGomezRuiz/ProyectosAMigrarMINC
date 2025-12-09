@@ -4,8 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\POA;
-use App\Models\StrategicObjective;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -13,20 +11,50 @@ class POAController extends Controller
 {
     /**
      * LISTAR POAS
+     *
+     * Parámetros opcionales:
+     *  - year
+     *  - status
+     *  - responsible_user_id
+     *  - search (por año)
+     *  - per_page (para paginación)
      */
     public function index(Request $request)
     {
-        $query = POA::with(['strategicObjective', 'responsibleUser']);
+        $query = POA::with(['responsibleUser']);
 
+        // Filtro por año exacto
         if ($request->filled('year')) {
             $query->where('year', $request->year);
         }
 
-        if ($request->filled('strategic_objective_id')) {
-            $query->where('strategic_objective_id', $request->strategic_objective_id);
+        // Filtro por responsable
+        if ($request->filled('responsible_user_id')) {
+            $query->where('responsible_user_id', $request->responsible_user_id);
         }
 
-        return response()->json($query->orderBy('year', 'desc')->get());
+        // Filtro por estatus
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
+
+        // Búsqueda simple por año (lo que usas en el front)
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where('year', 'like', "%{$search}%");
+        }
+
+        $query->orderBy('year', 'desc');
+
+        // Si viene per_page, usamos paginación (compatible con parsePayload del front)
+        if ($request->filled('per_page')) {
+            $perPage = (int) $request->input('per_page', 10);
+            $poas = $query->paginate($perPage);
+        } else {
+            $poas = $query->get();
+        }
+
+        return response()->json($poas);
     }
 
     /**
@@ -36,23 +64,23 @@ class POAController extends Controller
     {
         $validated = $request->validate([
             'year' => ['required', 'integer', 'min:2000', 'max:2100'],
-            'strategic_objective_id' => [
-                'required',
-                'integer',
-                Rule::exists('strategic_objectives', 'id'),
-            ],
             'responsible_user_id' => [
                 'required',
                 'integer',
                 Rule::exists('users', 'id'),
             ],
-            'status' => ['required', 'string', 'max:50'],  // debe existir en tu BD
+            'status' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::in(['activo', 'inactivo', 'en_proceso', 'finalizado']),
+            ],
         ]);
 
         $poa = POA::create($validated);
 
         return response()->json(
-            $poa->load(['strategicObjective', 'responsibleUser']),
+            $poa->load(['responsibleUser']),
             201
         );
     }
@@ -63,7 +91,12 @@ class POAController extends Controller
     public function show(POA $poa)
     {
         return response()->json(
-            $poa->load(['strategicObjective', 'responsibleUser', 'products'])
+            $poa->load([
+                'responsibleUser',
+                'products',                    // productos del POA
+                'products.strategicObjective', // objetivo de cada producto
+                'products.department',         // unidad ejecutora de cada producto
+            ])
         );
     }
 
@@ -74,23 +107,23 @@ class POAController extends Controller
     {
         $validated = $request->validate([
             'year' => ['sometimes', 'integer', 'min:2000', 'max:2100'],
-            'strategic_objective_id' => [
-                'sometimes',
-                'integer',
-                Rule::exists('strategic_objectives', 'id'),
-            ],
             'responsible_user_id' => [
                 'sometimes',
                 'integer',
                 Rule::exists('users', 'id'),
             ],
-            'status' => ['sometimes', 'string', 'max:50'],
+            'status' => [
+                'sometimes',
+                'string',
+                'max:50',
+                Rule::in(['activo', 'inactivo', 'en_proceso', 'finalizado']),
+            ],
         ]);
 
         $poa->update($validated);
 
         return response()->json(
-            $poa->load(['strategicObjective', 'responsibleUser'])
+            $poa->load(['responsibleUser'])
         );
     }
 
@@ -99,7 +132,15 @@ class POAController extends Controller
      */
     public function destroy(POA $poa)
     {
+        // Opcional: evitar borrar POA con productos asociados
+        if ($poa->products()->exists()) {
+            return response()->json([
+                'message' => 'No se puede eliminar: el POA tiene productos asociados.'
+            ], 409);
+        }
+
         $poa->delete();
+
         return response()->json(null, 204);
     }
 }

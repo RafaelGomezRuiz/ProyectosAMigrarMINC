@@ -8,18 +8,31 @@ use Illuminate\Http\Request;
 
 class StrategicAxisController extends Controller
 {
-    public function index()
+    /**
+     * GET /api/admin/strategic-axes
+     *
+     * Devuelve los ejes estratégicos con sus objetivos
+     * y productos (y el POA de cada producto).
+     */
+    public function index(Request $request)
     {
-        // Ejes con sus objetivos y POAs debajo (si quieres más liviano, quita los with)
-        $axes = StrategicAxis::with('objectives.poas')->get();
+        $axes = StrategicAxis::with([
+            'objectives.products.poa',      // Objetivos -> Productos -> POA
+        ])->orderBy('name')->get();
 
         return response()->json($axes);
     }
 
+    /**
+     * POST /api/admin/strategic-axes
+     *
+     * Crea un nuevo eje estratégico.
+     */
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name'        => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string'],
         ]);
 
         $axis = StrategicAxis::create($validated);
@@ -27,17 +40,30 @@ class StrategicAxisController extends Controller
         return response()->json($axis, 201);
     }
 
+    /**
+     * GET /api/admin/strategic-axes/{strategicAxis}
+     *
+     * Muestra un eje con sus objetivos y productos asociados.
+     */
     public function show(StrategicAxis $strategicAxis)
     {
-        $strategicAxis->load('objectives.poas');
+        $strategicAxis->load([
+            'objectives.products.poa',
+        ]);
 
         return response()->json($strategicAxis);
     }
 
+    /**
+     * PUT/PATCH /api/admin/strategic-axes/{strategicAxis}
+     *
+     * Actualiza un eje estratégico.
+     */
     public function update(Request $request, StrategicAxis $strategicAxis)
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name'        => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string'],
         ]);
 
         $strategicAxis->update($validated);
@@ -45,8 +71,20 @@ class StrategicAxisController extends Controller
         return response()->json($strategicAxis);
     }
 
+    /**
+     * DELETE /api/admin/strategic-axes/{strategicAxis}
+     *
+     * Evita borrar si tiene objetivos o productos asociados.
+     */
     public function destroy(StrategicAxis $strategicAxis)
     {
+        // Si tiene objetivos asociados, no permitir eliminar
+        if ($strategicAxis->objectives()->exists()) {
+            return response()->json([
+                'message' => 'No se puede eliminar: el eje tiene objetivos estratégicos asociados.'
+            ], 409);
+        }
+
         $strategicAxis->delete();
 
         return response()->json(null, 204);
