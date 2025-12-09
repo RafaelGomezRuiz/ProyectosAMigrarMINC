@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useToast } from 'primevue/usetoast'
 import apiClient from '../api/axios'
+import apiSgrh from "../api/apiSgrhService";
 
 // PrimeVue
 import Button from 'primevue/button'
@@ -241,6 +242,17 @@ const scrollToSection = (id) => {
     el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 }
+(async () => {
+  try {
+    const departments = await apiSgrh.getDepartments();
+    console.log("Valores de los departamentosss ", departments.data);
+
+    const department = await apiSgrh.getDepartmentById(1);
+    console.log(department);
+  } catch (err) {
+    console.error('Error fetching departments:', err);
+  }
+})();
 
 /* =========================
    Lifecycle
