@@ -34,5 +34,11 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
+        'sgrh' => [
+            'base_url' => env('SGRH_API_BASE', 'https://api-sgrh-backend.azurewebsites.net/api'),
+            'email' => env('SGRH_API_EMAIL', 'integraciones_rrhh@cultura.gob.do'),
+            'password' => env('SGRH_API_PASSWORD', 'password'),
+            'cache_key' => env('SGRH_CACHE_KEY', 'sgrh_token'),
+        ],
 
 ];

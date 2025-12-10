@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Department;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use App\Services\SgrhApiService;
 
 class DepartmentController extends Controller
 {
@@ -13,24 +13,23 @@ class DepartmentController extends Controller
      * GET /api/admin/departments
      * Listado con filtros opcionales.
      */
+    protected $sgrh;
+
+    public function __construct(SgrhApiService $sgrh)
+    {
+        $this->sgrh = $sgrh;
+    }
+
+    /**
+     * GET /api/admin/departments
+     * Proxy to external SGRH API (with optional filters).
+     */
     public function index(Request $request)
     {
-        $query = Department::query();
+        $params = $request->only(['search', 'type', 'per_page', 'page']);
+        $resp = $this->sgrh->get('/admin/departments', $params);
 
-        // Filtro por texto
-        if ($search = $request->input('search')) {
-            $query->where('name', 'like', "%{$search}%")
-                ->orWhere('code', 'like', "%{$search}%");
-        }
-
-        // Filtro por tipo
-        if ($type = $request->input('type')) {
-            $query->where('type', $type); // misional | transversal
-        }
-
-        return response()->json([
-            'data' => $query->orderBy('name')->get()
-        ]);
+        return response()->json($resp->json(), $resp->status());
     }
 
     /**
@@ -39,94 +38,38 @@ class DepartmentController extends Controller
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'name'  => 'required|string|max:255',
-            'code'  => 'nullable|string|max:50|unique:departments,code',
-            'type'  => ['required', Rule::in(['misional', 'transversal'])],
-            'parent_id' => 'nullable|exists:departments,id',
-        ]);
+        // Forward creation to SGRH API
+        $resp = $this->sgrh->post('/admin/departments', $request->all());
 
-        $department = Department::create($validated);
-
-        return response()->json([
-            'message' => 'Departamento creado correctamente.',
-            'data'    => $department
-        ], 201);
+        return response()->json($resp->json(), $resp->status());
     }
 
     /**
      * GET /api/admin/departments/{id}
      */
-    public function show(Department $department)
+    public function show($id)
     {
-        return response()->json([
-            'data' => $department->load(['parent', 'children'])
-        ]);
+        $resp = $this->sgrh->get("/admin/departments/{$id}");
+        return response()->json($resp->json(), $resp->status());
     }
 
     /**
      * PUT/PATCH /api/admin/departments/{id}
      * Actualiza un departamento.
      */
-    public function update(Request $request, Department $department)
+    public function update(Request $request, $id)
     {
-        $validated = $request->validate([
-            'name'  => 'required|string|max:255',
-            'code'  => [
-                'nullable',
-                'string',
-                'max:50',
-                Rule::unique('departments', 'code')->ignore($department->id)
-            ],
-            'type'  => ['required', Rule::in(['misional', 'transversal'])],
-            'parent_id' => [
-                'nullable',
-                'exists:departments,id',
-                // Previene que un departamento sea su propio padre
-                function ($attr, $value, $fail) use ($department) {
-                    if ($value == $department->id) {
-                        $fail('Un departamento no puede ser padre de sí mismo.');
-                    }
-                }
-            ],
-        ]);
-
-        $department->update($validated);
-
-        return response()->json([
-            'message' => 'Departamento actualizado correctamente.',
-            'data'    => $department
-        ]);
+        $resp = $this->sgrh->put("/admin/departments/{$id}", $request->all());
+        return response()->json($resp->json(), $resp->status());
     }
 
     /**
      * DELETE /api/admin/departments/{id}
      * Evita borrar si tiene productos o actividades asociadas.
      */
-    public function destroy(Department $department)
+    public function destroy($id)
     {
-        if ($department->products()->exists()) {
-            return response()->json([
-                'message' => 'No se puede eliminar: el departamento tiene productos asociados.'
-            ], 409);
-        }
-
-        if ($department->activities()->exists()) {
-            return response()->json([
-                'message' => 'No se puede eliminar: el departamento tiene actividades asociadas.'
-            ], 409);
-        }
-
-        if ($department->children()->exists()) {
-            return response()->json([
-                'message' => 'No se puede eliminar: el departamento tiene subdepartamentos asociados.'
-            ], 409);
-        }
-
-        $department->delete();
-
-        return response()->json([
-            'message' => 'Departamento eliminado correctamente.'
-        ]);
+        $resp = $this->sgrh->delete("/admin/departments/{$id}");
+        return response()->json($resp->json(), $resp->status());
     }
 }
