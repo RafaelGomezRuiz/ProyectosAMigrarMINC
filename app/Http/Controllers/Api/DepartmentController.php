@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use App\Models\Department;
 use App\Services\SgrhApiService;
 
 class DepartmentController extends Controller
@@ -38,10 +39,19 @@ class DepartmentController extends Controller
      */
     public function store(Request $request)
     {
-        // Forward creation to SGRH API
-        $resp = $this->sgrh->post('/admin/departments', $request->all());
+        $validated = $request->validate([
+            'name'  => 'required|string|max:255',
+            'code'  => 'nullable|string|max:50|unique:departments,code',
+            'type'  => ['required', Rule::in(['misional', 'transversal'])],
+            'parent_id' => 'nullable|exists:departments,id',
+        ]);
 
-        return response()->json($resp->json(), $resp->status());
+        $department = Department::create($validated);
+
+        return response()->json([
+            'message' => 'Departamento creado correctamente.',
+            'data'    => $department
+        ], 201);
     }
 
     /**
@@ -67,9 +77,30 @@ class DepartmentController extends Controller
      * DELETE /api/admin/departments/{id}
      * Evita borrar si tiene productos o actividades asociadas.
      */
-    public function destroy($id)
+    public function destroy(Department $department)
     {
-        $resp = $this->sgrh->delete("/admin/departments/{$id}");
-        return response()->json($resp->json(), $resp->status());
+        if ($department->products()->exists()) {
+            return response()->json([
+                'message' => 'No se puede eliminar: el departamento tiene productos asociados.'
+            ], 409);
+        }
+
+        if ($department->activities()->exists()) {
+            return response()->json([
+                'message' => 'No se puede eliminar: el departamento tiene actividades asociadas.'
+            ], 409);
+        }
+
+        if ($department->children()->exists()) {
+            return response()->json([
+                'message' => 'No se puede eliminar: el departamento tiene subdepartamentos asociados.'
+            ], 409);
+        }
+
+        $department->delete();
+
+        return response()->json([
+            'message' => 'Departamento eliminado correctamente.'
+        ]);
     }
 }
