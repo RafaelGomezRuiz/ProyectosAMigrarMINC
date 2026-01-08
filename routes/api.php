@@ -73,6 +73,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::apiResource('departments', DepartmentController::class);
         /* ---- Departments vía RRHH (PROXY) ---- */
         Route::get('rrhh/departments', [DepartmentRRHHController::class, 'index']);
+        Route::get('getdepartments', [DepartmentController::class, 'getdepartment']);
         Route::get('rrhh/departments/{id}', [DepartmentRRHHController::class, 'show']);
 
 

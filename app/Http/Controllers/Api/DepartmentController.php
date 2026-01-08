@@ -33,6 +33,12 @@ class DepartmentController extends Controller
             'data' => $query->orderBy('name')->get()
         ]);
     }
+    public function getdepartment()
+    {
+        $axes = Department::orderBy('name')->get();
+
+        return response()->json($axes);
+    }
 
     /**
      * POST /api/admin/departments
