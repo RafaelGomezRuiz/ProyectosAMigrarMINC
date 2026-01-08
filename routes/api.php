@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\DepartmentRRHHController;
 use Illuminate\Support\Facades\Route;
 
 // ==== Controladores Admin ====
@@ -70,6 +71,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         | type: misional / transversal
         */
         Route::apiResource('departments', DepartmentController::class);
+        /* ---- Departments vía RRHH (PROXY) ---- */
+        Route::get('rrhh/departments', [DepartmentRRHHController::class, 'index']);
+        Route::get('rrhh/departments/{id}', [DepartmentRRHHController::class, 'show']);
+
 
         /*
         |--------------------------------------------------------------------------

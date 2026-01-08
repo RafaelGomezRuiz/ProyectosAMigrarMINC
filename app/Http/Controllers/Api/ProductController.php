@@ -7,11 +7,42 @@ use App\Models\Product;
 use App\Models\POA;
 use App\Models\StrategicObjective;
 use App\Models\Department;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
+    /**
+     * Determina si el usuario es administrador.
+     */
+    protected function userIsAdmin(?User $user): bool
+    {
+        return $user && $user->rol === User::ROL_ADMIN;
+    }
+
+    /**
+     * Aplica filtro por departamento según el usuario autenticado.
+     * - Admin: ve todos los productos.
+     * - No admin: solo ve productos de su department_id.
+     * - Usuario sin department_id: no ve nada.
+     */
+    protected function scopeByUserDepartment($query, ?User $user): void
+    {
+        if ($this->userIsAdmin($user)) {
+            return;
+        }
+
+        $departmentId = $user?->department_id;
+
+        if ($departmentId) {
+            $query->where('department_id', $departmentId);
+        } else {
+            // Usuario sin departamento asociado → no debe ver productos
+            $query->whereRaw('1 = 0');
+        }
+    }
+
     /**
      * LISTAR PRODUCTOS (PAGINACIÓN + BÚSQUEDA + FILTROS)
      *
@@ -25,6 +56,7 @@ class ProductController extends Controller
      */
     public function index(Request $request)
     {
+        $user  = $request->user(); // auth()->user() también funciona
         $query = Product::with([
             'poa',
             'strategicObjective',
@@ -60,6 +92,9 @@ class ProductController extends Controller
             });
         }
 
+        // 👇 Filtro por departamento según usuario (no admin)
+        $this->scopeByUserDepartment($query, $user);
+
         // Paginación (para DataTable lazy)
         $perPage = (int) $request->input('per_page', 10);
         $page    = (int) $request->input('page', 1);
@@ -79,7 +114,11 @@ class ProductController extends Controller
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
+        /** @var User|null $user */
+        $user = $request->user();
+
+        // Reglas base
+        $rules = [
             'poa_id' => [
                 'required',
                 'integer',
@@ -95,11 +134,30 @@ class ProductController extends Controller
                 'integer',
                 Rule::exists((new Department)->getTable(), 'id')
             ],
-            'name'             => 'required|string|max:255',
-            'unit'             => 'required|string|max:100',
-            'target_value'     => 'required|numeric',
-            'budget_allocated' => 'required|numeric|min:0',
-        ]);
+            'name'               => 'required|string|max:255',
+            'description'        => 'nullable|string',
+            'impact_description' => 'nullable|string',
+            'unit'               => 'required|string|max:100',
+            'target_value'       => 'required|numeric',
+            'budget_allocated'   => 'required|numeric|min:0',
+        ];
+
+        // Si NO es admin, no permitimos que elija department_id
+        if (!$this->userIsAdmin($user)) {
+            unset($rules['department_id']);
+        }
+
+        $validated = $request->validate($rules);
+
+        // Para usuarios no admin, forzamos el department_id al suyo
+        if (!$this->userIsAdmin($user)) {
+            if (!$user || !$user->department_id) {
+                return response()->json([
+                    'message' => 'No tienes un departamento asignado. Contacta al administrador.'
+                ], 403);
+            }
+            $validated['department_id'] = $user->department_id;
+        }
 
         $product = Product::create($validated);
 
@@ -112,8 +170,21 @@ class ProductController extends Controller
     /**
      * MOSTRAR PRODUCTO ESPECÍFICO
      */
-    public function show(Product $product)
+    public function show(Request $request, Product $product)
     {
+        /** @var User|null $user */
+        $user = $request->user();
+
+        // Control de acceso por departamento para no admin
+        if (
+            !$this->userIsAdmin($user) &&
+            ($user?->department_id === null || $product->department_id !== $user->department_id)
+        ) {
+            return response()->json([
+                'message' => 'No estás autorizado para ver este producto.'
+            ], 403);
+        }
+
         return response()->json(
             $product->load([
                 'poa',
@@ -130,7 +201,20 @@ class ProductController extends Controller
      */
     public function update(Request $request, Product $product)
     {
-        $validated = $request->validate([
+        /** @var User|null $user */
+        $user = $request->user();
+
+        // Control de acceso por departamento para no admin
+        if (
+            !$this->userIsAdmin($user) &&
+            ($user?->department_id === null || $product->department_id !== $user->department_id)
+        ) {
+            return response()->json([
+                'message' => 'No estás autorizado para actualizar este producto.'
+            ], 403);
+        }
+
+        $rules = [
             'poa_id' => [
                 'sometimes',
                 'integer',
@@ -146,11 +230,25 @@ class ProductController extends Controller
                 'integer',
                 Rule::exists((new Department)->getTable(), 'id')
             ],
-            'name'             => 'sometimes|string|max:255',
-            'unit'             => 'sometimes|string|max:100',
-            'target_value'     => 'sometimes|numeric',
-            'budget_allocated' => 'sometimes|numeric|min:0',
-        ]);
+            'name'               => 'sometimes|string|max:255',
+            'description'        => 'sometimes|nullable|string',
+            'impact_description' => 'sometimes|nullable|string',
+            'unit'               => 'sometimes|string|max:100',
+            'target_value'       => 'sometimes|numeric',
+            'budget_allocated'   => 'sometimes|numeric|min:0',
+        ];
+
+        // Para no admin ignoramos department_id en el payload
+        if (!$this->userIsAdmin($user)) {
+            unset($rules['department_id']);
+        }
+
+        $validated = $request->validate($rules);
+
+        // Si no es admin, no puede cambiar de departamento
+        if (!$this->userIsAdmin($user)) {
+            $validated['department_id'] = $product->department_id;
+        }
 
         $product->update($validated);
 
@@ -162,8 +260,21 @@ class ProductController extends Controller
     /**
      * ELIMINAR PRODUCTO
      */
-    public function destroy(Product $product)
+    public function destroy(Request $request, Product $product)
     {
+        /** @var User|null $user */
+        $user = $request->user();
+
+        // Control de acceso por departamento para no admin
+        if (
+            !$this->userIsAdmin($user) &&
+            ($user?->department_id === null || $product->department_id !== $user->department_id)
+        ) {
+            return response()->json([
+                'message' => 'No estás autorizado para eliminar este producto.'
+            ], 403);
+        }
+
         // Evitar eliminar si tiene actividades / indicadores asociados
         if ($product->activities()->exists()) {
             return response()->json([
@@ -187,19 +298,25 @@ class ProductController extends Controller
      *
      * GET /api/admin/poas/{poa}/products
      */
-    public function byPoa(POA $poa)
+    public function byPoa(Request $request, POA $poa)
     {
+        /** @var User|null $user */
+        $user  = $request->user();
+        $query = $poa->products()
+            ->with([
+                'poa',
+                'strategicObjective',
+                'department',
+                'activities',
+                'indicators',
+            ])
+            ->orderBy('name');
+
+        // 👇 Filtro por departamento según usuario (no admin)
+        $this->scopeByUserDepartment($query, $user);
+
         return response()->json(
-            $poa->products()
-                ->with([
-                    'poa',
-                    'strategicObjective',
-                    'department',
-                    'activities',
-                    'indicators',
-                ])
-                ->orderBy('name')
-                ->get()
+            $query->get()
         );
     }
 }

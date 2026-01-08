@@ -22,6 +22,8 @@ class Product extends Model
         'strategic_objective_id',
         'department_id',
         'name',
+        'description',            // 👈 Nuevo
+        'impact_description',     // 👈 Nuevo
         'unit',
         'target_value',
         'budget_allocated',

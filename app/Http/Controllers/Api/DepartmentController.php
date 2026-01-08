@@ -14,23 +14,24 @@ class DepartmentController extends Controller
      * GET /api/admin/departments
      * Listado con filtros opcionales.
      */
-    protected $sgrh;
-
-    public function __construct(SgrhApiService $sgrh)
-    {
-        $this->sgrh = $sgrh;
-    }
-
-    /**
-     * GET /api/admin/departments
-     * Proxy to external SGRH API (with optional filters).
-     */
     public function index(Request $request)
     {
-        $params = $request->only(['search', 'type', 'per_page', 'page']);
-        $resp = $this->sgrh->get('/admin/departments', $params);
+        $query = Department::query();
 
-        return response()->json($resp->json(), $resp->status());
+        // Filtro por texto
+        if ($search = $request->input('search')) {
+            $query->where('name', 'like', "%{$search}%")
+                ->orWhere('code', 'like', "%{$search}%");
+        }
+
+        // Filtro por tipo
+        if ($type = $request->input('type')) {
+            $query->where('type', $type); // misional | transversal
+        }
+
+        return response()->json([
+            'data' => $query->orderBy('name')->get()
+        ]);
     }
 
     /**
@@ -41,9 +42,9 @@ class DepartmentController extends Controller
     {
         $validated = $request->validate([
             'name'  => 'required|string|max:255',
-            'code'  => 'nullable|string|max:50|unique:departments,code',
+            'code'  => 'nullable|integer|unique:departments,code',
             'type'  => ['required', Rule::in(['misional', 'transversal'])],
-            'parent_id' => 'nullable|exists:departments,id',
+
         ]);
 
         $department = Department::create($validated);
@@ -57,20 +58,46 @@ class DepartmentController extends Controller
     /**
      * GET /api/admin/departments/{id}
      */
-    public function show($id)
+    public function show(Department $department)
     {
-        $resp = $this->sgrh->get("/admin/departments/{$id}");
-        return response()->json($resp->json(), $resp->status());
+        return response()->json([
+            'data' => $department->load(['parent', 'children'])
+        ]);
     }
 
     /**
      * PUT/PATCH /api/admin/departments/{id}
      * Actualiza un departamento.
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, Department $department)
     {
-        $resp = $this->sgrh->put("/admin/departments/{$id}", $request->all());
-        return response()->json($resp->json(), $resp->status());
+        $validated = $request->validate([
+            'name'  => 'required|string|max:255',
+            'code'  => [
+                'nullable',
+                'string',
+                'max:50',
+                Rule::unique('departments', 'code')->ignore($department->id)
+            ],
+            'type'  => ['required', Rule::in(['misional', 'transversal'])],
+            'parent_id' => [
+                'nullable',
+                'exists:departments,id',
+                // Previene que un departamento sea su propio padre
+                function ($attr, $value, $fail) use ($department) {
+                    if ($value == $department->id) {
+                        $fail('Un departamento no puede ser padre de sí mismo.');
+                    }
+                }
+            ],
+        ]);
+
+        $department->update($validated);
+
+        return response()->json([
+            'message' => 'Departamento actualizado correctamente.',
+            'data'    => $department
+        ]);
     }
 
     /**
