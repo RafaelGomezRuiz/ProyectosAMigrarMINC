@@ -207,7 +207,7 @@ onMounted(() => {
         </div>
 
         <div v-else>
-          <DataTable :value="remoteDepartments" stripedRows responsiveLayout="scroll" class="p-datatable-sm">
+          <DataTable :value="remoteDepartments" stripedRows responsiveLayout="scroll" class="p-datatable-sm" :paginator="true" :rows="15">
 
             <Column field="id" header="ID" style="width: 70px" />
 
