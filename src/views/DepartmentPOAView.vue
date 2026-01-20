@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import axios from 'axios'
 import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
 
@@ -14,27 +13,7 @@ import Tag from 'primevue/tag'
 import ProgressSpinner from 'primevue/progressspinner'
 
 import apiClient from '../api/axios' // 👈 cliente LOCAL del POA (http://127.0.0.1:8000/api)
-
-// 👇 Cliente HTTP para el sistema de RRHH
-const hrApi = axios.create({
-  baseURL: 'https://api-sgrh-backend.azurewebsites.net/api',
-    // baseURL: 'http://127.0.0.1:8001/api',
-
-  withCredentials: false,
-  headers: { Accept: 'application/json' },
-})
-
-// Add token to hrApi requests
-hrApi.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  const tokenType = localStorage.getItem('token_type') || 'Bearer';
-
-  if (token) {
-    config.headers.Authorization = `${tokenType} ${token}`;
-  }
-
-  return config;
-});
+import sgrhService from '../api/apiSgrhService' // 👈 cliente para RRHH con autenticación dedicada
 
 const toast = useToast()
 const confirm = useConfirm()
@@ -78,27 +57,27 @@ const localLoading = ref(false)
 // const toast = useToast()
 // const confirm = useConfirm()
 
-/** ========== CARGAR RRHH VIA API POA ========== */
+/** ========== CARGAR RRHH VIA SGRH SERVICE ========== */
 const fetchRemoteDepartments = async (page = 1) => {
   remoteLoading.value = true
   try {
-    const params: Record<string, any> = { page }
-    if (remoteSearch.value) params.search = remoteSearch.value
-
-    const { data } = await hrApi.get('/admin/departments', { params })
-
-    const rows = Array.isArray(data.data) ? data.data : []
+    // Use the dedicated RRHH service with proper authentication
+    const result = await sgrhService.getDepartments()
+    
+    // The service returns paginated data; extract and format it
+    const rows = Array.isArray(result.data) ? result.data : []
     remoteDepartments.value = rows.filter((d: any) => d)
 
+    // Set pagination info from response
     remotePagination.value = {
-      current_page: data.current_page,
-      last_page: data.last_page,
-      total: data.total,
-      from: data.from,
-      to: data.to,
+      current_page: result.current_page || page,
+      last_page: result.last_page || 1,
+      total: result.total || rows.length,
+      from: result.from || 1,
+      to: result.to || rows.length,
     }
 
-    remotePage.value = data.current_page ?? page
+    remotePage.value = result.current_page ?? page
   } catch (e) {
     console.error('RRHH error:', e)
     toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar los departamentos desde RRHH.', life: 3500 })
