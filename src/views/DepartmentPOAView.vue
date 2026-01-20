@@ -17,7 +17,9 @@ import apiClient from '../api/axios' // 👈 cliente LOCAL del POA (http://127.0
 
 // 👇 Cliente HTTP para el sistema de RRHH
 const hrApi = axios.create({
-  baseURL: 'https://api-sgrh-backend.azurewebsites.net/api',
+  // baseURL: 'https://api-sgrh-backend.azurewebsites.net/api',
+    baseURL: 'http://127.0.0.1:8001/api',
+
   // Si necesitas token del RRHH, aquí se le agrega un interceptor o headers
 })
 
