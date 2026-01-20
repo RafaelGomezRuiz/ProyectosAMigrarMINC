@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import axios from 'axios'
 import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
 
@@ -16,11 +17,24 @@ import apiClient from '../api/axios' // 👈 cliente LOCAL del POA (http://127.0
 
 // 👇 Cliente HTTP para el sistema de RRHH
 const hrApi = axios.create({
-  // baseURL: 'https://api-sgrh-backend.azurewebsites.net/api',
-    baseURL: 'http://127.0.0.1:8001/api',
+  baseURL: 'https://api-sgrh-backend.azurewebsites.net/api',
+    // baseURL: 'http://127.0.0.1:8001/api',
 
-  // Si necesitas token del RRHH, aquí se le agrega un interceptor o headers
+  withCredentials: false,
+  headers: { Accept: 'application/json' },
 })
+
+// Add token to hrApi requests
+hrApi.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  const tokenType = localStorage.getItem('token_type') || 'Bearer';
+
+  if (token) {
+    config.headers.Authorization = `${tokenType} ${token}`;
+  }
+
+  return config;
+});
 
 const toast = useToast()
 const confirm = useConfirm()
@@ -61,8 +75,8 @@ const remotePage = ref(1)
 const localDepartments = ref<LocalDepartment[]>([])
 const localLoading = ref(false)
 
-const toast = useToast()
-const confirm = useConfirm()
+// const toast = useToast()
+// const confirm = useConfirm()
 
 /** ========== CARGAR RRHH VIA API POA ========== */
 const fetchRemoteDepartments = async (page = 1) => {
@@ -71,7 +85,7 @@ const fetchRemoteDepartments = async (page = 1) => {
     const params: Record<string, any> = { page }
     if (remoteSearch.value) params.search = remoteSearch.value
 
-    const { data } = await apiClient.get('/admin/rrhh/departments', { params })
+    const { data } = await hrApi.get('/admin/departments', { params })
 
     const rows = Array.isArray(data.data) ? data.data : []
     remoteDepartments.value = rows.filter((d: any) => d)
