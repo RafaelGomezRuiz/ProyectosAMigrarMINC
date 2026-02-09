@@ -46,6 +46,13 @@ const form = ref({
 /* ===============================
       LOADERS
 =============================== */
+const normalizeArray = (payload) => {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.data?.data)) return payload.data.data;
+  return [];
+};
+
 const fetchActivities = async () => {
   isLoading.value = true;
 
@@ -56,7 +63,7 @@ const fetchActivities = async () => {
     };
 
     const { data } = await apiClient.get('/admin/activities', { params });
-    activities.value = data;
+    activities.value = normalizeArray(data);
 
   } catch (err) {
     toast.add({
@@ -73,7 +80,7 @@ const fetchActivities = async () => {
 const fetchProducts = async () => {
   try {
     const { data } = await apiClient.get('/admin/products');
-    products.value = data;
+    products.value = normalizeArray(data);
   } catch {
     toast.add({
       severity: 'error',

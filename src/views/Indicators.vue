@@ -53,6 +53,13 @@ function parsePayload(data) {
   return { items: [], total: 0 };
 }
 
+function normalizeArray(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.data?.data)) return payload.data.data;
+  return [];
+}
+
 /* ==================================================
         LOAD DATA
 ================================================== */
@@ -67,7 +74,7 @@ const fetchIndicators = async () => {
       search: search.value || undefined
     };
 
-    const { data } = await apiClient.get("/admin/indicators", { params });
+    const { data }  = await apiClient.get("/admin/indicators", { params });
     const { items, total } = parsePayload(data);
 
     indicators.value = items;
@@ -87,7 +94,7 @@ const fetchIndicators = async () => {
 
 const fetchProducts = async () => {
   const { data } = await apiClient.get("/admin/products");
-  products.value = data;
+  products.value = normalizeArray(data);
 };
 
 /* ==================================================
