@@ -1,73 +1,108 @@
-import axios from 'axios';
+import axios from 'axios'
 
 const apiClient = axios.create({
-  // BASE CORRECTA: SOLO /api
   baseURL: import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api',
-
   withCredentials: false,
   headers: { Accept: 'application/json' },
-});
+})
 
-const DBG = false;
+const DBG = false
+
+// Endpoints donde aplicamos scoping por departamento cuando NO puede ver POA general
+function shouldScopeByDepartment(url) {
+  if (typeof url !== 'string') return false
+
+  // Aplica a todo /admin excepto auth + endpoints que no deben filtrarse
+  if (!url.startsWith('/admin/')) return false
+  if (url.includes('/admin/login')) return false
+  if (url.includes('/admin/logout')) return false
+
+  // Puedes EXCLUIR aquí otros endpoints que no deban scoping:
+  // if (url.includes('/admin/users')) return false
+
+  return true
+}
 
 apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  const tokenType = localStorage.getItem('token_type') || 'Bearer';
+  const token = localStorage.getItem('token')
+  const tokenType = localStorage.getItem('token_type') || 'Bearer'
+  const userRaw = localStorage.getItem('user')
 
   if (token) {
-    config.headers.Authorization = `${tokenType} ${token}`;
+    config.headers.Authorization = `${tokenType} ${token}`
   }
 
-  if (DBG) console.debug('[HTTP]', config.method?.toUpperCase(), config.url, 'Auth?', !!token);
+  // ✅ Auto-scope por departamento si can_view_general_poa = false
+  try {
+    const user = userRaw ? JSON.parse(userRaw) : null
+    const canViewGeneral = !!user?.can_view_general_poa
+    const deptId = user?.department_id ?? null
 
-  return config;
-});
+    const method = (config.method || 'get').toLowerCase()
+    const url = String(config.url || '')
 
-let isHandling401 = false;
+    const isGet = method === 'get'
+
+    if (isGet && deptId && !canViewGeneral && shouldScopeByDepartment(url)) {
+      config.params = config.params || {}
+      // no pisar si viene explícito
+      if (config.params.department_id == null) {
+        config.params.department_id = deptId
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  if (DBG) console.debug('[HTTP]', (config.method || 'GET').toUpperCase(), config.url, 'Auth?', !!token, 'params:', config.params)
+
+  return config
+})
+
+let isHandling401 = false
 const isAuthEndpoint = (url) =>
-  typeof url === 'string' && (url.includes('/login') || url.includes('/logout'));
+  typeof url === 'string' && (url.includes('/login') || url.includes('/logout'))
 
 async function redirectToLoginSPA() {
   try {
-    const { default: router } = await import('../router');
-    await router.replace({ name: 'Login' });
+    const { default: router } = await import('../router')
+    await router.replace({ name: 'Login' })
   } catch {
-    window.location.assign('/login');
+    window.location.assign('/login')
   }
 }
 
 apiClient.interceptors.response.use(
   (res) => res,
   async (error) => {
-    const status = error?.response?.status;
-    const url = error?.config?.url || '';
+    const status = error?.response?.status
+    const url = error?.config?.url || ''
 
     if (status === 401) {
       if (isAuthEndpoint(url)) {
         try {
-          const { useAuthStore } = await import('../stores/authStore');
-          await useAuthStore().logout({ server: false });
+          const { useAuthStore } = await import('../stores/authStore')
+          await useAuthStore().logout({ server: false })
         } catch {}
-
-        await redirectToLoginSPA();
-        return Promise.reject(error);
+        await redirectToLoginSPA()
+        return Promise.reject(error)
       }
 
-      if (isHandling401) return Promise.reject(error);
-      isHandling401 = true;
+      if (isHandling401) return Promise.reject(error)
+      isHandling401 = true
 
       try {
-        const { useAuthStore } = await import('../stores/authStore');
-        await useAuthStore().logout({ server: false });
+        const { useAuthStore } = await import('../stores/authStore')
+        await useAuthStore().logout({ server: false })
       } catch {} finally {
-        isHandling401 = false;
+        isHandling401 = false
       }
 
-      await redirectToLoginSPA();
+      await redirectToLoginSPA()
     }
 
-    return Promise.reject(error);
+    return Promise.reject(error)
   }
-);
+)
 
-export default apiClient;
+export default apiClient
