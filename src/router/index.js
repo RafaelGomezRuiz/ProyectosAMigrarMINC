@@ -1,24 +1,20 @@
-import { createRouter, createWebHistory } from 'vue-router';
-import { useAuthStore } from '../stores/authStore';
+import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '../stores/authStore'
 
 // Vistas principales
-import DashboardView from '../views/DashboardView.vue';
-import LoginView from '../views/LoginView.vue';
+import DashboardView from '../views/DashboardView.vue'
+import LoginView from '../views/LoginView.vue'
 
-/* ============================================================
-   DEFINICIÓN DE RUTAS
-   Ordenadas por módulos y con metadatos homogéneos
-============================================================ */
 export const routes = [
   // --- Autenticación ---
   {
     path: '/login',
     name: 'Login',
     component: LoginView,
-    meta: { requiresAuth: false }
+    meta: { requiresAuth: false },
   },
 
-  // --- Dashboard ---
+  // --- Dashboard / Monitoreo ---
   {
     path: '/',
     name: 'Dashboard',
@@ -27,165 +23,181 @@ export const routes = [
       label: 'Inicio',
       icon: 'pi pi-chart-line',
       description: 'Vista general y resultados en vivo',
-      requiresAuth: true
-    }
+      requiresAuth: true,
+      section: 'Monitoreo',
+    },
   },
 
-  // --- Gestión POA / Institucional ---
+  // =========================
+  // DEFINICIONES (solo “ver todo”)
+  // =========================
   {
-    path: '/POA',
-    name: 'POA',
-    component: () => import('../views/POA.vue'),
-    meta: {
-      label: 'Gestión de POA',
-      icon: 'pi pi-chart-pie',
-      description: 'Gestión de POA institucional',
-      requiresAuth: true
-    }
-  },
-    {
     path: '/Departamentos',
     name: 'Departamentos',
     component: () => import('../views/DepartmentPOAView.vue'),
     meta: {
-      label: 'Gestión de Departamentos',
-      icon: 'pi pi-chart-pie',
+      label: 'Departamentos',
+      icon: 'pi pi-sitemap',
       description: 'Gestión de departamentos institucional',
-      requiresAuth: true
-    }
+      requiresAuth: true,
+      section: 'Definiciones',
+      requiresGeneralView: true,
+    },
   },
   {
     path: '/StrategicAxis',
     name: 'StrategicAxis',
     component: () => import('../views/StrategicAxis.vue'),
     meta: {
-      label: 'Gestión de Ejes Estratégicos',
+      label: 'Ejes Estratégicos',
       icon: 'pi pi-sitemap',
       description: 'Administración de ejes estratégicos',
-      requiresAuth: true
-    }
+      requiresAuth: true,
+      section: 'Definiciones',
+      requiresGeneralView: true,
+    },
   },
   {
     path: '/StrategicObjectives',
     name: 'StrategicObjectives',
     component: () => import('../views/StrategicObjectives.vue'),
     meta: {
-      label: 'Gestión de Objetivos Estratégicos',
+      label: 'Objetivos Estratégicos',
       icon: 'pi pi-bullseye',
       description: 'Administración de objetivos estratégicos',
-      requiresAuth: true
-    }
+      requiresAuth: true,
+      section: 'Definiciones',
+      requiresGeneralView: true,
+    },
+  },
+  {
+    path: '/usuarios',
+    name: 'Usuarios',
+    component: () => import('../views/UsuariosView.vue'),
+    meta: {
+      label: 'Usuarios',
+      icon: 'pi pi-users',
+      description: 'Administrar usuarios y supervisores',
+      requiresAuth: true,
+      section: 'Definiciones',
+      requiresHead: true, // solo titular
+    },
+  },
+
+  // =========================
+  // PLANIFICACIÓN (productos, actividades, tareas)
+  // =========================
+  {
+    path: '/POA',
+    name: 'POA',
+    component: () => import('../views/POA.vue'),
+    meta: {
+      label: 'POA',
+      icon: 'pi pi-chart-pie',
+      description: 'Gestión de POA institucional',
+      requiresAuth: true,
+      section: 'Planificacion',
+    },
   },
   {
     path: '/Products',
     name: 'Products',
     component: () => import('../views/Products.vue'),
     meta: {
-      label: 'Gestión de Productos',
+      label: 'Productos',
       icon: 'pi pi-check-square',
-      description: 'Administración de productos',
-      requiresAuth: true
-    }
+      description: 'Definición y administración de productos',
+      requiresAuth: true,
+      section: 'Planificacion',
+    },
   },
   {
     path: '/Activities',
     name: 'Activities',
     component: () => import('../views/Activities.vue'),
     meta: {
-      label: 'Gestión de Actividades',
+      label: 'Actividades',
       icon: 'pi pi-calendar',
-      description: 'Administración de actividades',
-      requiresAuth: true
-    }
+      description: 'Definición y administración de actividades',
+      requiresAuth: true,
+      section: 'Planificacion',
+    },
   },
 
-  // --- Indicadores / Evidencias ---
-  {
-    path: '/Indicators',
-    name: 'Indicators',
-    component: () => import('../views/Indicators.vue'),
-    meta: {
-      label: 'Gestión de Indicadores',
-      icon: 'pi pi-chart-bar',
-      description: 'Administración de indicadores',
-      requiresAuth: true
-    }
-  },
+  // =========================
+  // EJECUCIÓN (evidencias y progresos)
+  // =========================
   {
     path: '/Evidence',
     name: 'Evidence',
     component: () => import('../views/Evidence.vue'),
     meta: {
-      label: 'Gestión de Evidencias',
+      label: 'Evidencias',
       icon: 'pi pi-folder-open',
       description: 'Carga y revisión de evidencias',
-      requiresAuth: true
-    }
+      requiresAuth: true,
+      section: 'Ejecucion',
+    },
   },
-
-  // --- Progresos ---
   {
     path: '/Progress',
     name: 'Progress',
     component: () => import('../views/Progress.vue'),
     meta: {
-      label: 'Gestión de Progresos',
+      label: 'Progresos',
       icon: 'pi pi-calendar-plus',
       description: 'Crear, iniciar y cerrar progresos',
-      requiresAuth: true
-    }
+      requiresAuth: true,
+      section: 'Ejecucion',
+    },
   },
 
-  // --- Usuarios ---
+  // =========================
+  // MONITOREO (avances/indicadores)
+  // =========================
   {
-    path: '/usuarios',
-    name: 'Usuarios',
-    component: () => import('../views/UsuariosView.vue'),
+    path: '/Indicators',
+    name: 'Indicators',
+    component: () => import('../views/Indicators.vue'),
     meta: {
-      label: 'Gestión de Usuarios',
-      icon: 'pi pi-users',
-      description: 'Administrar usuarios y supervisores',
-      requiresAuth: true
-    }
-  }
-];
+      label: 'Indicadores',
+      icon: 'pi pi-chart-bar',
+      description: 'Seguimiento de indicadores',
+      requiresAuth: true,
+      section: 'Monitoreo',
+    },
+  },
+]
 
-/* ============================================================
-   INSTANCIA DEL ROUTER
-============================================================ */
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes
-});
+  routes,
+})
 
-/* ============================================================
-   GUARDIA GLOBAL
-   — Protegiendo rutas como un guardaespaldas con diploma —
-============================================================ */
 router.beforeEach((to, from, next) => {
-  const auth = useAuthStore();
+  const auth = useAuthStore()
 
-  // Hidratar token y usuario desde localStorage si el store está vacío
-  if (!auth.token) {
-    const t = localStorage.getItem('token');
-    const u = localStorage.getItem('user');
-    if (t) auth.token = t;
-    if (u) auth.user = JSON.parse(u);
-  }
+  const requiresAuth = to.meta.requiresAuth === true
 
-  const requiresAuth = to.meta.requiresAuth === true;
-
-  // Si necesita auth y no está autenticado → mandar al login
   if (requiresAuth && !auth.isAuthenticated) {
-    return next({ name: 'Login', query: { redirect: to.fullPath } });
+    return next({ name: 'Login', query: { redirect: to.fullPath } })
   }
 
-  // Si ya está logeado y trata de ir al login → mandarlo al dashboard
   if (to.name === 'Login' && auth.isAuthenticated) {
-    return next({ name: 'Dashboard' });
+    return next({ name: 'Dashboard' })
   }
 
-  return next();
-});
+  // ✅ solo “ver todo” para definiciones marcadas
+  if (to.meta.requiresGeneralView === true && !auth.canViewGeneralPoa) {
+    return next({ name: 'Dashboard' })
+  }
 
-export default router;
+  // ✅ solo titular para usuarios
+  if (to.meta.requiresHead === true && !auth.canAddUsers) {
+    return next({ name: 'Dashboard' })
+  }
+
+  return next()
+})
+
+export default router

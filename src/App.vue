@@ -15,25 +15,45 @@ const router = useRouter()
 const authStore = useAuthStore()
 
 /**
- * ✅ Menú reactivo según permisos:
- * - Usuarios: solo si canAddUsers (is_head = true)
- * - POA General: solo si canViewGeneralPoa = true
+ * ✅ Menú agrupado por secciones:
+ * Definiciones, Planificacion, Ejecucion, Monitoreo
+ *
+ * Reglas:
+ * - Definiciones: solo si canViewGeneralPoa = true (ver todo)
+ * - Usuarios: solo si canAddUsers = true (titular)
  */
-const menuItems = computed(() => {
-  return routes
+const SECTION_ORDER = ['Definiciones', 'Planificacion', 'Ejecucion', 'Monitoreo']
+
+const groupedMenu = computed(() => {
+  const items = routes
     .map((r) => ({
       path: r.path,
       name: r.name,
       label: r.meta?.label,
       icon: r.meta?.icon,
       description: r.meta?.description,
+      section: r.meta?.section || 'Monitoreo',
+      requiresGeneralView: r.meta?.requiresGeneralView === true,
+      requiresHead: r.meta?.requiresHead === true,
     }))
     .filter((r) => r.label)
     .filter((r) => {
-      if (r.name === 'Usuarios') return authStore.canAddUsers
-      if (r.name === 'PoaGeneral') return authStore.canViewGeneralPoa
+      if (r.requiresGeneralView && !authStore.canViewGeneralPoa) return false
+      if (r.requiresHead && !authStore.canAddUsers) return false
       return true
     })
+
+  const map = new Map()
+  SECTION_ORDER.forEach((s) => map.set(s, []))
+
+  items.forEach((i) => {
+    if (!map.has(i.section)) map.set(i.section, [])
+    map.get(i.section).push(i)
+  })
+
+  return SECTION_ORDER.map((section) => ({ section, items: map.get(section) || [] })).filter(
+    (g) => g.items.length > 0
+  )
 })
 
 /**
@@ -85,33 +105,39 @@ const handleLogout = async () => {
           </div>
         </div>
 
-        <button
-          @click="sidebarOpen = false"
-          class="lg:hidden text-slate-400 hover:text-white"
-        >
+        <button @click="sidebarOpen = false" class="lg:hidden text-slate-400 hover:text-white">
           <i class="pi pi-times text-xl"></i>
         </button>
       </div>
 
-      <nav class="p-4 space-y-2">
-        <RouterLink
-          v-for="item in menuItems"
-          :key="item.path"
-          :to="item.path"
-          @click="sidebarOpen = false"
-          class="flex items-center p-3 rounded-lg cursor-pointer transition-all duration-200"
-          :class="
-            route.path === item.path
-              ? 'bg-blue-600 text-white shadow-lg'
-              : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-          "
-        >
-          <i :class="`pi ${item.icon} text-lg`"></i>
-          <div class="ml-3 flex-1 min-w-0">
-            <div class="font-medium truncate">{{ item.label }}</div>
-            <div class="text-xs opacity-75 truncate">{{ item.description }}</div>
+      <!-- MENU AGRUPADO -->
+      <nav class="p-4 space-y-4">
+        <div v-for="group in groupedMenu" :key="group.section">
+          <p class="text-[11px] uppercase tracking-[0.18em] text-slate-400 px-2 mb-2">
+            {{ group.section }}
+          </p>
+
+          <div class="space-y-2">
+            <RouterLink
+              v-for="item in group.items"
+              :key="item.path"
+              :to="item.path"
+              @click="sidebarOpen = false"
+              class="flex items-center p-3 rounded-lg cursor-pointer transition-all duration-200"
+              :class="
+                route.path === item.path
+                  ? 'bg-blue-600 text-white shadow-lg'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+              "
+            >
+              <i :class="`pi ${item.icon} text-lg`"></i>
+              <div class="ml-3 flex-1 min-w-0">
+                <div class="font-medium truncate">{{ item.label }}</div>
+                <div class="text-xs opacity-75 truncate">{{ item.description }}</div>
+              </div>
+            </RouterLink>
           </div>
-        </RouterLink>
+        </div>
       </nav>
 
       <!-- Usuario / Departamento -->
@@ -178,7 +204,6 @@ const handleLogout = async () => {
                 {{ route.meta.description || 'Panel de control' }}
               </p>
 
-              <!-- badge permiso -->
               <div class="mt-1 text-xs text-gray-500">
                 <span class="mr-3">
                   <b>General:</b> {{ authStore.canViewGeneralPoa ? 'Sí' : 'No (solo mi depto)' }}
