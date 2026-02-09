@@ -61,8 +61,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
         | USUARIOS (CRUD)
         |--------------------------------------------------------------------------
         */
-        Route::apiResource('usuarios', UserController::class);
+        Route::get('usuarios', [UserController::class, 'index']);
+        Route::post('usuarios', [UserController::class, 'store']);
+        Route::get('usuarios/{usuario}', [UserController::class, 'show']);
+        Route::match(['put','patch'], 'usuarios/{usuario}', [UserController::class, 'update']);
+        Route::delete('usuarios/{usuario}', [UserController::class, 'destroy']);
         Route::post('usuarios/{usuario}/password', [UserController::class, 'changePassword']);
+
 
         /*
         |--------------------------------------------------------------------------
