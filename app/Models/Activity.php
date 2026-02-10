@@ -39,4 +39,12 @@ class Activity extends Model
     {
         return $this->hasMany(Progress::class);
     }
+
+    /**
+     * Relación: Una Actividad tiene muchas Tareas.
+     */
+    public function tasks()
+    {
+        return $this->hasMany(Task::class);
+    }
 }
