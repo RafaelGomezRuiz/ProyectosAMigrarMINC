@@ -17,6 +17,9 @@ use App\Http\Controllers\Api\IndicatorController;
 use App\Http\Controllers\Api\ProgressController;
 use App\Http\Controllers\Api\EvidenceController;
 use App\Http\Controllers\Api\DepartmentController;
+use App\Http\Controllers\Api\RegionController;
+use App\Http\Controllers\Api\ProvinceController;
+use App\Http\Controllers\Api\MunicipalityController;
 
 // ==== Dashboard ====
 use App\Http\Controllers\Api\DashboardController;
@@ -111,6 +114,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Evidencias
         Route::apiResource('evidences', EvidenceController::class);
+
+        // Regiones, Provincias, Municipios
+        Route::apiResource('regions', RegionController::class);
+        Route::apiResource('provinces', ProvinceController::class);
+        Route::apiResource('municipalities', MunicipalityController::class);
 
         /*
         |--------------------------------------------------------------------------

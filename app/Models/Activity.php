@@ -9,7 +9,7 @@ class Activity extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['product_id', 'name', 'responsible_unit', 'start_date', 'end_date'];
+    protected $fillable = ['product_id', 'municipality_id', 'name', 'responsible_unit', 'start_date', 'end_date'];
 
     protected $casts = [
         'start_date' => 'date',
@@ -22,6 +22,14 @@ class Activity extends Model
     public function product()
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /**
+     * Relación: Una Actividad pertenece a un Municipio.
+     */
+    public function municipality()
+    {
+        return $this->belongsTo(Municipality::class);
     }
 
     /**

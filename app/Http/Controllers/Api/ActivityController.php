@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\Product;
+use App\Models\Municipality;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -12,7 +13,7 @@ class ActivityController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Activity::with(['product']);
+        $query = Activity::with(['product', 'municipality.province.region']);
 
         // Filtro por producto
         if ($request->filled('product_id')) {
@@ -38,6 +39,11 @@ class ActivityController extends Controller
                 'integer',
                 Rule::exists((new Product)->getTable(), 'id'),
             ],
+            'municipality_id' => [
+                'required',
+                'integer',
+                Rule::exists((new Municipality)->getTable(), 'id'),
+            ],
             'name' => ['required', 'string', 'max:255'],
             'responsible_unit' => ['required', 'string', 'max:255'],
             'start_date' => ['required', 'date'],
@@ -46,7 +52,7 @@ class ActivityController extends Controller
 
         $activity = Activity::create($validated);
 
-        return response()->json($activity->load('product'), 201);
+        return response()->json($activity->load(['product', 'municipality.province.region']), 201);
     }
 
     public function show(Activity $activity)
@@ -64,6 +70,11 @@ class ActivityController extends Controller
                 'integer',
                 Rule::exists((new Product)->getTable(), 'id'),
             ],
+            'municipality_id' => [
+                'sometimes',
+                'integer',
+                Rule::exists((new Municipality)->getTable(), 'id'),
+            ],
             'name' => ['sometimes', 'string', 'max:255'],
             'responsible_unit' => ['sometimes', 'string', 'max:255'],
             'start_date' => ['sometimes', 'date'],
@@ -72,7 +83,7 @@ class ActivityController extends Controller
 
         $activity->update($validated);
 
-        return response()->json($activity->load('product'));
+        return response()->json($activity->load(['product', 'municipality.province.region']));
     }
 
     public function destroy(Activity $activity)

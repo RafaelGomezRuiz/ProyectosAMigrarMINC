@@ -76,6 +76,7 @@ class ProductController extends Controller
             $query->where('department_id', $request->department_id);
         }
 
+
         // Filtrar por año del POA
         if ($request->filled('year')) {
             $year = (int) $request->year;
