@@ -17,6 +17,7 @@ export const useTasksStore = defineStore('tasks', {
 
     search: '',
     activityId: null,
+    type: null,
   }),
 
   actions: {
@@ -28,6 +29,10 @@ export const useTasksStore = defineStore('tasks', {
       this.search = value ?? ''
     },
 
+    setType(value) {
+      this.type = value ?? null
+    },
+
     async fetchTasks() {
       this.isLoading = true
       try {
@@ -35,6 +40,7 @@ export const useTasksStore = defineStore('tasks', {
           params: {
             search: this.search || undefined,
             activity_id: this.activityId || undefined,
+            type: this.type || undefined,
           },
         })
         const { items, total } = parsePayload(data)
