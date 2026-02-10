@@ -130,12 +130,18 @@ class ProductController extends Controller
             'name'               => 'required|string|max:255',
             'description'        => 'nullable|string',
             'impact_description' => 'nullable|string',
-            'unit'               => 'required|string|max:100',
+            'unit'               => ['required', Rule::in(['porcentual', 'cuantitativo'])],
             'target_value'       => 'required|numeric',
             'budget_allocated'   => 'required|numeric|min:0',
         ];
 
         $validated = $request->validate($rules);
+
+        if (($validated['unit'] ?? null) === 'porcentual' && isset($validated['target_value']) && $validated['target_value'] > 100) {
+            return response()->json([
+                'message' => 'La meta no puede ser mayor a 100% cuando la unidad es porcentual.'
+            ], 422);
+        }
 
 
         // Para usuarios no admin, validar que el POA-Departamento pertenezca a su departamento
@@ -204,7 +210,7 @@ class ProductController extends Controller
 
         if (
             !$this->userIsAdmin($user) &&
-            ($user?->department_id === null || $product->department_id !== $user->department_id)
+            ($user?->department_id === null || $product->poaDepartment?->department_id !== $user->department_id)
         ) {
             return response()->json([
                 'message' => 'No estás autorizado para actualizar este producto.'
@@ -225,12 +231,20 @@ class ProductController extends Controller
             'name'               => 'sometimes|string|max:255',
             'description'        => 'sometimes|nullable|string',
             'impact_description' => 'sometimes|nullable|string',
-            'unit'               => 'sometimes|string|max:100',
+            'unit'               => ['sometimes', Rule::in(['porcentual', 'cuantitativo'])],
             'target_value'       => 'sometimes|numeric',
             'budget_allocated'   => 'sometimes|numeric|min:0',
         ];
 
         $validated = $request->validate($rules);
+
+        if (($validated['unit'] ?? $product->unit) === 'porcentual' && isset($validated['target_value'])) {
+            if ($validated['target_value'] > 100) {
+                return response()->json([
+                    'message' => 'La meta no puede ser mayor a 100% cuando la unidad es porcentual.'
+                ], 422);
+            }
+        }
 
 
         // Si no es admin, validar que el POA-Departamento pertenezca a su departamento
