@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\POA;
+use App\Models\POADepartment;
 use App\Models\StrategicObjective;
-use App\Models\Department;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -36,7 +36,9 @@ class ProductController extends Controller
         $departmentId = $user?->department_id;
 
         if ($departmentId) {
-            $query->where('department_id', $departmentId);
+            $query->whereHas('poaDepartment', function ($q) use ($departmentId) {
+                $q->where('department_id', $departmentId);
+            });
         } else {
             $query->whereRaw('1 = 0');
         }
@@ -50,6 +52,7 @@ class ProductController extends Controller
         $user  = $request->user();
 
         $query = Product::with([
+            'poaDepartment',
             'poa',
             'strategicObjective',
             'department',
@@ -63,7 +66,14 @@ class ProductController extends Controller
 
         // Filtrar por POA
         if ($request->filled('poa_id')) {
-            $query->where('poa_id', $request->poa_id);
+            $query->whereHas('poaDepartment', function ($q) use ($request) {
+                $q->where('poa_id', $request->poa_id);
+            });
+        }
+
+        // Filtrar por POA-Departamento
+        if ($request->filled('poa_department_id')) {
+            $query->where('poa_department_id', $request->poa_department_id);
         }
 
         // Filtrar por Objetivo Estratégico
@@ -73,7 +83,9 @@ class ProductController extends Controller
 
         // Filtrar por Departamento (unidad ejecutora)
         if ($request->filled('department_id')) {
-            $query->where('department_id', $request->department_id);
+            $query->whereHas('poaDepartment', function ($q) use ($request) {
+                $q->where('department_id', $request->department_id);
+            });
         }
 
 
@@ -105,20 +117,15 @@ class ProductController extends Controller
         $user = $request->user();
 
         $rules = [
-            'poa_id' => [
+            'poa_department_id' => [
                 'required',
                 'integer',
-                Rule::exists((new POA)->getTable(), 'id')
+                Rule::exists((new POADepartment)->getTable(), 'id')
             ],
             'strategic_objective_id' => [
                 'required',
                 'integer',
                 Rule::exists((new StrategicObjective)->getTable(), 'id')
-            ],
-            'department_id' => [
-                'required',
-                'integer',
-                Rule::exists((new Department)->getTable(), 'id')
             ],
             'name'               => 'required|string|max:255',
             'description'        => 'nullable|string',
@@ -128,27 +135,33 @@ class ProductController extends Controller
             'budget_allocated'   => 'required|numeric|min:0',
         ];
 
-        // Si NO es admin, no permitimos que elija department_id
-        if (!$this->userIsAdmin($user)) {
-            unset($rules['department_id']);
-        }
-
         $validated = $request->validate($rules);
 
-        // Para usuarios no admin, forzamos el department_id al suyo
+
+        // Para usuarios no admin, validar que el POA-Departamento pertenezca a su departamento
         if (!$this->userIsAdmin($user)) {
             if (!$user || !$user->department_id) {
                 return response()->json([
                     'message' => 'No tienes un departamento asignado. Contacta al administrador.'
                 ], 403);
             }
-            $validated['department_id'] = $user->department_id;
+
+            $pd = POADepartment::query()
+                ->where('id', $validated['poa_department_id'])
+                ->where('department_id', $user->department_id)
+                ->first();
+
+            if (!$pd) {
+                return response()->json([
+                    'message' => 'No estás autorizado para usar ese POA-Departamento.'
+                ], 403);
+            }
         }
 
         $product = Product::create($validated);
 
         return response()->json(
-            $product->load(['poa', 'strategicObjective', 'department']),
+            $product->load(['poaDepartment', 'poa', 'strategicObjective', 'department']),
             201
         );
     }
@@ -163,7 +176,7 @@ class ProductController extends Controller
 
         if (
             !$this->userIsAdmin($user) &&
-            ($user?->department_id === null || $product->department_id !== $user->department_id)
+            ($user?->department_id === null || $product->poaDepartment?->department_id !== $user->department_id)
         ) {
             return response()->json([
                 'message' => 'No estás autorizado para ver este producto.'
@@ -172,6 +185,7 @@ class ProductController extends Controller
 
         return response()->json(
             $product->load([
+                'poaDepartment',
                 'poa',
                 'strategicObjective',
                 'department',
@@ -198,20 +212,15 @@ class ProductController extends Controller
         }
 
         $rules = [
-            'poa_id' => [
+            'poa_department_id' => [
                 'sometimes',
                 'integer',
-                Rule::exists((new POA)->getTable(), 'id')
+                Rule::exists((new POADepartment)->getTable(), 'id')
             ],
             'strategic_objective_id' => [
                 'sometimes',
                 'integer',
                 Rule::exists((new StrategicObjective)->getTable(), 'id')
-            ],
-            'department_id' => [
-                'sometimes',
-                'integer',
-                Rule::exists((new Department)->getTable(), 'id')
             ],
             'name'               => 'sometimes|string|max:255',
             'description'        => 'sometimes|nullable|string',
@@ -221,22 +230,30 @@ class ProductController extends Controller
             'budget_allocated'   => 'sometimes|numeric|min:0',
         ];
 
-        // Para no admin ignoramos department_id en el payload
-        if (!$this->userIsAdmin($user)) {
-            unset($rules['department_id']);
-        }
-
         $validated = $request->validate($rules);
 
-        // Si no es admin, no puede cambiar de departamento
+
+        // Si no es admin, validar que el POA-Departamento pertenezca a su departamento
         if (!$this->userIsAdmin($user)) {
-            $validated['department_id'] = $product->department_id;
+
+            if (array_key_exists('poa_department_id', $validated)) {
+                $pd = POADepartment::query()
+                    ->where('id', $validated['poa_department_id'])
+                    ->where('department_id', $user->department_id)
+                    ->first();
+
+                if (!$pd) {
+                    return response()->json([
+                        'message' => 'No estás autorizado para usar ese POA-Departamento.'
+                    ], 403);
+                }
+            }
         }
 
         $product->update($validated);
 
         return response()->json(
-            $product->load(['poa', 'strategicObjective', 'department'])
+            $product->load(['poaDepartment', 'poa', 'strategicObjective', 'department'])
         );
     }
 
@@ -250,7 +267,7 @@ class ProductController extends Controller
 
         if (
             !$this->userIsAdmin($user) &&
-            ($user?->department_id === null || $product->department_id !== $user->department_id)
+            ($user?->department_id === null || $product->poaDepartment?->department_id !== $user->department_id)
         ) {
             return response()->json([
                 'message' => 'No estás autorizado para eliminar este producto.'
@@ -281,6 +298,7 @@ class ProductController extends Controller
 
         $query = $poa->products()
             ->with([
+                'poaDepartment',
                 'poa',
                 'strategicObjective',
                 'department',
