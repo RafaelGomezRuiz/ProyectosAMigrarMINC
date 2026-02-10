@@ -9,69 +9,60 @@ class Product extends Model
 {
     use HasFactory;
 
-    /**
-     * Tabla asociada.
-     */
     protected $table = 'products';
 
-    /**
-     * Campos asignables en masa.
-     */
     protected $fillable = [
-        'poa_id',
+        'poa_department_id',        // ✅ ahora depende de poa_department
         'strategic_objective_id',
-        'department_id',
         'name',
-        'description',            // 👈 Nuevo
-        'impact_description',     // 👈 Nuevo
+        'description',
+        'impact_description',
         'unit',
         'target_value',
         'budget_allocated',
     ];
 
-    /**
-     * Casts de tipos para valores numéricos.
-     */
     protected $casts = [
-        'target_value'      => 'decimal:2',
-        'budget_allocated'  => 'decimal:2',
+        'target_value'     => 'decimal:2',
+        'budget_allocated' => 'decimal:2',
     ];
 
-    /**
-     * Un Producto pertenece a un POA.
-     */
-    public function poa()
+    public function poaDepartment()
     {
-        return $this->belongsTo(POA::class, 'poa_id');
+        return $this->belongsTo(POADepartment::class, 'poa_department_id');
     }
 
-    /**
-     * Un Producto pertenece a un Objetivo Estratégico.
-     */
+    // acceso cómodo: POA del producto
+    public function poa()
+    {
+        return $this->hasOneThrough(
+            POA::class,
+            POADepartment::class,
+            'id',      // PK en poa_department
+            'id',      // PK en poas
+            'poa_department_id', // FK en products
+            'poa_id'   // FK en poa_department
+        );
+    }
+
+    // acceso cómodo: department del producto
+    public function department()
+    {
+        return $this->hasOneThrough(
+            Department::class,
+            POADepartment::class,
+            'id', // PK en poa_department
+            'id', // PK en departments
+            'poa_department_id', // FK en products
+            'department_id' // FK en poa_department
+        );
+    }
+
     public function strategicObjective()
     {
         return $this->belongsTo(StrategicObjective::class, 'strategic_objective_id');
     }
 
-    /**
-     * Acceso al Eje Estratégico (vía objetivo).
-     */
-    public function strategicAxis()
-    {
-        return $this->strategicObjective?->strategicAxis;
-    }
-
-    /**
-     * Unidad ejecutora principal del Producto.
-     */
-    public function department()
-    {
-        return $this->belongsTo(Department::class, 'department_id');
-    }
-
-    /**
-     * Un Producto tiene muchas Actividades.
-     */
     public function activities()
     {
         return $this->hasMany(Activity::class, 'product_id');

@@ -24,6 +24,11 @@ class Department extends Model
     {
         return $this->hasMany(Department::class, 'parent_id');
     }
+    public function poaDepartments()
+    {
+        return $this->hasMany(\App\Models\POADepartment::class, 'department_id');
+    }
+
 
     public function users()
     {
