@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\DepartmentRRHHController;
+use App\Http\Controllers\Api\PoaDepartmentController;
 use Illuminate\Support\Facades\Route;
 
 // ==== Controladores Admin ====
@@ -99,6 +100,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // POA (ya no tiene strategic_objective_id directo; los objetivos llegan via productos)
         Route::apiResource('poas', POAController::class);
+        Route::get('/poas/{poa}/departments', [PoaDepartmentController::class, 'index']);
+        Route::post('/poas/{poa}/departments', [PoaDepartmentController::class, 'store']);
+        Route::put('/poa-departments/{poaDepartment}', [PoaDepartmentController::class, 'update']);
+
 
         // Productos: vinculados a POA, Objetivo Estratégico y Departamento
         Route::apiResource('products', ProductController::class);
