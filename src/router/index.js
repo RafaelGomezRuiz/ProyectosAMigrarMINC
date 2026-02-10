@@ -99,6 +99,19 @@ export const routes = [
       section: 'Planificacion',
     },
   },
+  
+  {
+    path: '/TasksView',
+    name: 'TasksView',
+    component: () => import('../views/TasksView.vue'),
+    meta: {
+      label: 'Tareas',
+      icon: 'pi pi-list-check',
+      description: 'Definición y administración de tareas',
+      requiresAuth: true,
+      section: 'Planificacion',
+    },
+  },
   {
     path: '/Products',
     name: 'Products',
@@ -111,6 +124,7 @@ export const routes = [
       section: 'Planificacion',
     },
   },
+   
   {
     path: '/Activities',
     name: 'Activities',
@@ -178,14 +192,6 @@ router.beforeEach((to, from, next) => {
   const auth = useAuthStore()
 
   const requiresAuth = to.meta.requiresAuth === true
-
-  // Hidratar desde sessionStorage si el store está vacío
-  if (!auth.token) {
-    const t = sessionStorage.getItem('token')
-    const u = sessionStorage.getItem('user')
-    if (t) auth.token = t
-    if (u) auth.user = JSON.parse(u)
-  }
 
   if (requiresAuth && !auth.isAuthenticated) {
     return next({ name: 'Login', query: { redirect: to.fullPath } })
