@@ -1,6 +1,7 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, watch } from 'vue';
 import apiClient from '../api/axios';
+import { useGeographyStore } from '../stores/geographyStore';
 
 import { useToast } from 'primevue/usetoast';
 import { useConfirm } from 'primevue/useconfirm';
@@ -19,12 +20,17 @@ import Toolbar from 'primevue/toolbar';
 
 const toast = useToast();
 const confirm = useConfirm();
+const geography = useGeographyStore();
 
 /* ===============================
           STATE
 =============================== */
 const activities = ref([]);
 const products = ref([]);
+
+const selectedRegionId = ref(null);
+const selectedProvinceId = ref(null);
+const isHydratingLocation = ref(false);
 
 const search = ref('');
 const filterProduct = ref('');
@@ -37,6 +43,7 @@ const isEditing = ref(false);
 const form = ref({
   id: null,
   product_id: '',
+  municipality_id: null,
   name: '',
   responsible_unit: '',
   start_date: '',
@@ -95,7 +102,7 @@ const fetchProducts = async () => {
 =============================== */
 const saveActivity = async () => {
 
-  if (!form.value.product_id || !form.value.name.trim()) {
+  if (!form.value.product_id || !form.value.municipality_id || !form.value.name.trim()) {
     toast.add({
       severity: 'warn',
       summary: 'Validación',
@@ -155,18 +162,32 @@ const openNewModal = () => {
   form.value = {
     id: null,
     product_id: '',
+    municipality_id: null,
     name: '',
     responsible_unit: '',
     start_date: '',
     end_date: ''
   };
+  selectedRegionId.value = null;
+  selectedProvinceId.value = null;
   showModal.value = true;
 };
 
-const openEditModal = (a) => {
+const openEditModal = async (a) => {
   isEditing.value = true;
+
+  isHydratingLocation.value = true;
+  const regionId = a.municipality?.province?.region_id ?? a.municipality?.province?.region?.id ?? null;
+  const provinceId = a.municipality?.province_id ?? a.municipality?.province?.id ?? null;
+
+  selectedRegionId.value = regionId;
+  await geography.fetchProvinces(regionId);
+  selectedProvinceId.value = provinceId;
+  await geography.fetchMunicipalities(provinceId);
+
   form.value = { ...a };
   showModal.value = true;
+  isHydratingLocation.value = false;
 };
 
 function doSearch() {
@@ -180,8 +201,22 @@ function clearSearch() {
 }
 
 onMounted(() => {
+  geography.fetchRegions();
   fetchProducts();
   fetchActivities();
+});
+
+watch(selectedRegionId, async (newVal) => {
+  if (isHydratingLocation.value) return;
+  selectedProvinceId.value = null;
+  form.value.municipality_id = null;
+  await geography.fetchProvinces(newVal);
+});
+
+watch(selectedProvinceId, async (newVal) => {
+  if (isHydratingLocation.value) return;
+  form.value.municipality_id = null;
+  await geography.fetchMunicipalities(newVal);
 });
 </script>
 
@@ -308,6 +343,44 @@ onMounted(() => {
             optionValue="id"
             optionLabel="name"
             placeholder="Seleccione un producto"
+            class="w-full"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-2">Región</label>
+          <Dropdown
+            v-model="selectedRegionId"
+            :options="geography.regions"
+            optionValue="id"
+            optionLabel="label"
+            placeholder="Seleccione una región"
+            class="w-full"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-2">Provincia</label>
+          <Dropdown
+            v-model="selectedProvinceId"
+            :options="geography.provincesByRegion[selectedRegionId] || []"
+            optionValue="id"
+            optionLabel="label"
+            :disabled="!selectedRegionId"
+            placeholder="Seleccione una provincia"
+            class="w-full"
+          />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium mb-2">Municipio</label>
+          <Dropdown
+            v-model="form.municipality_id"
+            :options="geography.municipalitiesByProvince[selectedProvinceId] || []"
+            optionValue="id"
+            optionLabel="label"
+            :disabled="!selectedProvinceId"
+            placeholder="Seleccione un municipio"
             class="w-full"
           />
         </div>

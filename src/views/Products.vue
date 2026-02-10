@@ -69,6 +69,13 @@ function safeNumber(val, fallback = 0) {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function normalizeArray(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.data?.data)) return payload.data.data;
+  return [];
+}
+
 /* ============================
       API LOADERS
 ============================ */
@@ -102,7 +109,8 @@ const fetchProducts = async () => {
 const fetchPOAs = async () => {
   try {
     const { data } = await apiClient.get("/admin/poas");
-    poas.value = data.map((p) => ({
+    const list = normalizeArray(data);
+    poas.value = list.map((p) => ({
       id: p.id,
       label: `${p.year} - ${p.strategic_objective?.name ?? "Sin objetivo"}`,
     }));
@@ -120,7 +128,8 @@ const fetchStrategicObjectives = async () => {
   try {
     // Ajusta esta ruta si en tu backend se llama diferente
     const { data } = await apiClient.get("/admin/strategic-objectives");
-    strategicObjectives.value = data.map((o) => ({
+    const list = normalizeArray(data);
+    strategicObjectives.value = list.map((o) => ({
       id: o.id,
       label: o.name,
     }));
@@ -138,7 +147,8 @@ const fetchDepartments = async () => {
   try {
     // Ajusta esta ruta si en tu backend se llama diferente
     const { data } = await apiClient.get("/admin/getdepartments");
-    departments.value = data.map((d) => ({
+    const list = normalizeArray(data);
+    departments.value = list.map((d) => ({
       id: d.id,
       label: d.name   }));
   } catch {
@@ -150,6 +160,7 @@ const fetchDepartments = async () => {
     });
   }
 };
+
 
 /* ============================
       CRUD
