@@ -24,6 +24,10 @@ class TaskController extends Controller
                 ->orWhere('area_responsable', 'like', "%{$s}%");
         }
 
+        if ($request->filled('type')) {
+            $query->where('type', $request->type);
+        }
+
         return response()->json(
             $query->orderBy('id', 'desc')->get()
         );
@@ -36,6 +40,7 @@ class TaskController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'area_responsable' => ['required', 'string', 'max:255'],
             'involucrados' => ['nullable', 'string'],
+            'type' => ['required', Rule::in(['intern', 'extern', 'both'])],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'requires_budget' => ['required', 'boolean'],
@@ -63,6 +68,7 @@ class TaskController extends Controller
             'name' => ['sometimes', 'string', 'max:255'],
             'area_responsable' => ['sometimes', 'string', 'max:255'],
             'involucrados' => ['sometimes', 'nullable', 'string'],
+            'type' => ['sometimes', Rule::in(['intern', 'extern', 'both'])],
             'start_date' => ['sometimes', 'date'],
             'end_date' => ['sometimes', 'date', 'after_or_equal:start_date'],
             'requires_budget' => ['sometimes', 'boolean'],

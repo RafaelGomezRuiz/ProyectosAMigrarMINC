@@ -16,6 +16,7 @@ class Task extends Model
         'name',
         'area_responsable',
         'involucrados',
+        'type', // internal/external, both
         'start_date',
         'end_date',
         'requires_budget',
