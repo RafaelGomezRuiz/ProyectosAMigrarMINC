@@ -40,7 +40,7 @@ class TaskController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'area_responsable' => ['required', 'string', 'max:255'],
             'involucrados' => ['nullable', 'string'],
-            'type' => ['required', Rule::in(['intern', 'extern', 'both'])],
+            'type' => ['required', Rule::in(['internal', 'external', 'both'])],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'requires_budget' => ['required', 'boolean'],
