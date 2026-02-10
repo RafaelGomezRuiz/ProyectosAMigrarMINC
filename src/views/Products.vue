@@ -33,6 +33,10 @@ const showModal = ref(false)
 const isEditing = ref(false)
 
 const strategicObjectives = ref([])
+const unitOptions = [
+  { label: 'Porcentual', value: 'porcentual' },
+  { label: 'Cuantitativo', value: 'cuantitativo' },
+]
 
 const form = ref({
   id: null,
@@ -63,6 +67,8 @@ function trunc(txt, max = 60) {
   const s = String(txt)
   return s.length > max ? s.slice(0, max) + '…' : s
 }
+
+const isPercentUnit = computed(() => form.value.unit === 'porcentual')
 
 /** ============================
  *  DROPDOWN: POA - Department
@@ -165,6 +171,14 @@ async function saveProduct() {
     }
     if (!form.value.name?.trim()) {
       toast.add({ severity: 'warn', summary: 'Validación', detail: 'El nombre del producto es obligatorio.', life: 3000 })
+      return
+    }
+    if (!form.value.unit) {
+      toast.add({ severity: 'warn', summary: 'Validación', detail: 'Seleccione la unidad de medida.', life: 3000 })
+      return
+    }
+    if (form.value.unit === 'porcentual' && Number(form.value.target_value) > 100) {
+      toast.add({ severity: 'warn', summary: 'Validación', detail: 'La meta no puede ser mayor a 100%.', life: 3000 })
       return
     }
 
@@ -414,13 +428,27 @@ onMounted(async () => {
 
         <div>
           <label class="block text-sm font-medium mb-2">Unidad</label>
-          <InputText v-model="form.unit" class="w-full" />
+          <Dropdown
+            v-model="form.unit"
+            :options="unitOptions"
+            optionLabel="label"
+            optionValue="value"
+            placeholder="Seleccione..."
+            class="w-full"
+          />
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label class="block text-sm font-medium mb-2">Meta</label>
-            <InputNumber v-model="form.target_value" class="w-full" :minFractionDigits="0" :maxFractionDigits="2" />
+            <InputNumber
+              v-model="form.target_value"
+              class="w-full"
+              :minFractionDigits="0"
+              :maxFractionDigits="2"
+              :suffix="isPercentUnit ? '%' : ''"
+              :max="isPercentUnit ? 100 : null"
+            />
           </div>
           <div>
             <label class="block text-sm font-medium mb-2">Presupuesto Asignado</label>
