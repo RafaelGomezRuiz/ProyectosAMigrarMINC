@@ -1,6 +1,5 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
-import apiClient from '../api/axios'
 import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
 
@@ -27,6 +26,9 @@ const confirm = useConfirm()
 const usersStore = useUsersStore()
 const deptStore = useDepartmentsStore()
 const authStore = useAuthStore()
+
+// ✅ Permiso real para ver/agregar/editar usuarios
+const canManageUsersUI = computed(() => authStore.isAdmin || authStore.canAddUsers)
 
 // --- UI modal ---
 const showUserModal = ref(false)
@@ -57,22 +59,31 @@ const roles = [
 
 // Departments options
 const departmentOptions = computed(() =>
-  deptStore.departments.map(d => ({ label: `${d.name} (${d.code})`, value: d.id, raw: d }))
+  (deptStore.departments || []).map((d) => ({
+    label: `${d.name} (${d.code})`,
+    value: d.id,
+    raw: d,
+  }))
 )
 
 const roleSeverity = (role) => (role === 'admin' ? 'primary' : 'info')
 
-// Permisos UI
-const canEditAdminFields = computed(() => authStore.isAdmin) // role/department/is_head/can_view_general_poa
+// ✅ Solo admin puede cambiar: role/department/is_head/can_view_general_poa
+const canEditAdminFields = computed(() => authStore.isAdmin)
 
 function openNewUser() {
+  if (!canManageUsersUI.value) return
+
   isEditing.value = false
   userForm.value = {
     id: null,
     name: '',
     email: '',
-    role: authStore.isAdmin ? 'supervisor' : 'supervisor',
-    department_id: authStore.isAdmin ? null : authStore.user?.department_id ?? null,
+    role: 'supervisor',
+
+    // admin elige dept; titular queda fijo al suyo
+    department_id: authStore.isAdmin ? null : (authStore.user?.department_id ?? null),
+
     is_head: false,
     can_view_general_poa: false,
   }
@@ -80,12 +91,14 @@ function openNewUser() {
 }
 
 function openEditUser(u) {
+  if (!canManageUsersUI.value) return
+
   isEditing.value = true
   userForm.value = {
     id: u.id,
     name: u.name,
     email: u.email,
-    role: u.role, // ✅ role
+    role: u.role ?? 'supervisor',
     department_id: u.department_id ?? null,
     is_head: !!u.is_head,
     can_view_general_poa: !!u.can_view_general_poa,
@@ -94,6 +107,7 @@ function openEditUser(u) {
 }
 
 function openPwdModal(u) {
+  if (!canManageUsersUI.value) return
   pwdForm.value = { id: u.id, password: '', password_confirmation: '' }
   showPwdModal.value = true
 }
@@ -218,8 +232,8 @@ function confirmDelete(u) {
 
 onMounted(async () => {
   try {
-    // departamentos solo si puede gestionar usuarios (admin o titular)
-    if (authStore.canManageUsers) await deptStore.fetchDepartments()
+    // ✅ departamentos solo si puede gestionar usuarios (admin o titular)
+    if (canManageUsersUI.value) await deptStore.fetchDepartments()
     await usersStore.fetchUsuarios()
   } catch (e) {
     toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudo inicializar la pantalla.', life: 4000 })
@@ -232,6 +246,9 @@ onMounted(async () => {
     <template #title>
       <div class="flex items-center justify-between">
         <h2 class="text-xl font-bold text-gray-900">Gestión de Usuarios</h2>
+        <div v-if="!canManageUsersUI" class="text-xs text-gray-500">
+          Solo el titular o administrador puede gestionar usuarios.
+        </div>
       </div>
     </template>
 
@@ -247,7 +264,7 @@ onMounted(async () => {
 
         <template #end>
           <Button
-            v-if="authStore.canManageUsers"
+            v-if="canManageUsersUI"
             label="Nuevo Usuario"
             icon="pi pi-user-plus"
             class="p-button-primary"
@@ -279,9 +296,7 @@ onMounted(async () => {
 
         <Column header="Departamento" sortable>
           <template #body="{ data }">
-            <span class="text-sm">
-              {{ data.department?.name || '—' }}
-            </span>
+            <span class="text-sm">{{ data.department?.name || '—' }}</span>
           </template>
         </Column>
 
@@ -299,15 +314,26 @@ onMounted(async () => {
 
         <Column header="POA General" style="width: 130px">
           <template #body="{ data }">
-            <Tag :value="data.can_view_general_poa ? 'Sí' : 'No'" :severity="data.can_view_general_poa ? 'success' : 'secondary'" rounded />
+            <Tag
+              :value="data.can_view_general_poa ? 'Sí' : 'No'"
+              :severity="data.can_view_general_poa ? 'success' : 'secondary'"
+              rounded
+            />
           </template>
         </Column>
 
-        <Column v-if="authStore.canManageUsers" header="Acciones" style="width: 260px">
+        <!-- ✅ ACCIONES: mostrar si puede gestionar -->
+        <Column v-if="canManageUsersUI" header="Acciones" style="width: 260px">
           <template #body="{ data }">
             <div class="flex gap-2">
               <Button icon="pi pi-pencil" class="p-button-text p-button-sm" v-tooltip.top="'Editar'" @click="openEditUser(data)" />
-              <Button icon="pi pi-key" class="p-button-text p-button-sm p-button-secondary" v-tooltip.top="'Cambiar contraseña'" @click="openPwdModal(data)" />
+              <Button
+                icon="pi pi-key"
+                class="p-button-text p-button-sm p-button-secondary"
+                v-tooltip.top="'Cambiar contraseña'"
+                @click="openPwdModal(data)"
+              />
+              <!-- ✅ eliminar solo admin -->
               <Button
                 v-if="authStore.isAdmin"
                 icon="pi pi-trash"
@@ -355,7 +381,7 @@ onMounted(async () => {
           showClear
         />
         <small v-if="!canEditAdminFields" class="text-gray-500">
-          El titular solo puede crear/editar usuarios dentro de su departamento (controlado por el sistema).
+          El titular solo puede crear/editar usuarios dentro de su departamento (controlado por el backend).
         </small>
       </div>
 

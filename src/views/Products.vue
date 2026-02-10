@@ -1,74 +1,74 @@
 <script setup>
-import { ref, onMounted } from "vue";
-import apiClient from "../api/axios";
-import { useToast } from "primevue/usetoast";
-import { useConfirm } from "primevue/useconfirm";
+import { ref, onMounted, computed } from 'vue'
+import { useToast } from 'primevue/usetoast'
+import { useConfirm } from 'primevue/useconfirm'
 
-import Button from "primevue/button";
-import Card from "primevue/card";
-import DataTable from "primevue/datatable";
-import Column from "primevue/column";
-import Dialog from "primevue/dialog";
-import InputText from "primevue/inputtext";
-import Dropdown from "primevue/dropdown";
-import Textarea from "primevue/textarea";
-import ProgressSpinner from "primevue/progressspinner";
-import Toolbar from "primevue/toolbar";
+import { useProductsStore } from '../stores/productsStore'
+import { usePoaDepartmentsStore } from '../stores/poaDepartmentsStore'
+import { useAuthStore } from '../stores/authStore'
 
-const toast = useToast();
-const confirm = useConfirm();
+import Button from 'primevue/button'
+import Card from 'primevue/card'
+import DataTable from 'primevue/datatable'
+import Column from 'primevue/column'
+import Dialog from 'primevue/dialog'
+import InputText from 'primevue/inputtext'
+import Dropdown from 'primevue/dropdown'
+import Textarea from 'primevue/textarea'
+import ProgressSpinner from 'primevue/progressspinner'
+import Toolbar from 'primevue/toolbar'
+import InputNumber from 'primevue/inputnumber'
 
-/* ============================
-      STATE
-============================ */
-const products = ref([]);
-const poas = ref([]);
-const strategicObjectives = ref([]);
-const departments = ref([]);
+const toast = useToast()
+const confirm = useConfirm()
 
-const isLoading = ref(true);
+const productsStore = useProductsStore()
+const poaDeptStore = usePoaDepartmentsStore()
+const authStore = useAuthStore()
 
-const search = ref("");
-const rows = ref(10);
-const totalRecords = ref(0);
-const page = ref(1);
-const first = ref(0);
+const showModal = ref(false)
+const isEditing = ref(false)
 
-const showModal = ref(false);
-const isEditing = ref(false);
+const strategicObjectives = ref([])
 
-/* FORM (alineado al Model Product) */
 const form = ref({
   id: null,
-  poa_id: null,
+  poa_department_id: null,              // ✅ nuevo
   strategic_objective_id: null,
-  department_id: null,
-  name: "",
-  description: "",
-  impact_description: "",
-  unit: "",
+  name: '',
+  description: '',
+  impact_description: '',
+  unit: '',
   target_value: 0,
   budget_allocated: 0,
-});
+})
 
-/* ============================
-   PAGINACIÓN + ADAPTACIÓN
-============================ */
-function parseLaravelPayload(data) {
-  if (Array.isArray(data)) {
-    return { items: data, total: data.length };
-  }
-  if (data && Array.isArray(data.data)) {
-    return { items: data.data, total: Number(data.total ?? data.data.length) };
-  }
-  return { items: [], total: 0 };
+function parseSO(data) {
+  const arr = Array.isArray(data) ? data : (data.data ?? [])
+  return arr.map(o => ({ id: o.id, label: o.name }))
 }
+
+const poaDepartmentOptions = computed(() => {
+  const all = poaDeptStore.allPoaDepartments || []
+
+  // si NO puede ver general, filtra al depto del usuario
+  const filtered = authStore.canViewGeneralPoa
+    ? all
+    : all.filter(x => x.department_id === authStore.user?.department_id)
+
+  return filtered.map(pd => ({
+    id: pd.id,
+    label: `${pd.poa?.year ?? pd.poa_year ?? 'POA'} · ${pd.department?.name ?? pd.department_name ?? pd.department_id} · v${pd.version ?? 1} · ${pd.status ?? 'pendiente'}`,
+    raw: pd,
+  }))
+})
 
 function safeNumber(val, fallback = 0) {
-  const n = Number(val);
-  return Number.isFinite(n) ? n : fallback;
+  const n = Number(val)
+  return Number.isFinite(n) ? n : fallback
 }
 
+<<<<<<< HEAD
 function normalizeArray(payload) {
   if (Array.isArray(payload)) return payload;
   if (Array.isArray(payload?.data)) return payload.data;
@@ -81,31 +81,37 @@ function normalizeArray(payload) {
 ============================ */
 const fetchProducts = async () => {
   isLoading.value = true;
+=======
+function trunc(txt, max = 60) {
+  if (!txt) return '—'
+  const s = String(txt)
+  return s.length > max ? s.slice(0, max) + '…' : s
+}
+>>>>>>> e91ec5d (ajuste enpoa)
 
-  try {
-    const { data } = await apiClient.get("/admin/products", {
-      params: {
-        per_page: rows.value,
-        page: page.value,
-        search: search.value || undefined,
-      },
-    });
+async function fetchStrategicObjectives() {
+  const { default: apiClient } = await import('../api/axios')
+  const { data } = await apiClient.get('/admin/strategic-objectives')
+  strategicObjectives.value = parseSO(data)
+}
 
-    const { items, total } = parseLaravelPayload(data);
-    products.value = items;
-    totalRecords.value = total;
-  } catch (error) {
-    toast.add({
-      severity: "error",
-      summary: "Error",
-      detail: "No se pudieron cargar los productos.",
-      life: 3000,
-    });
-  } finally {
-    isLoading.value = false;
+function openNewModal() {
+  isEditing.value = false
+  form.value = {
+    id: null,
+    poa_department_id: null,
+    strategic_objective_id: null,
+    name: '',
+    description: '',
+    impact_description: '',
+    unit: '',
+    target_value: 0,
+    budget_allocated: 0,
   }
-};
+  showModal.value = true
+}
 
+<<<<<<< HEAD
 const fetchPOAs = async () => {
   try {
     const { data } = await apiClient.get("/admin/poas");
@@ -121,11 +127,27 @@ const fetchPOAs = async () => {
       detail: "No se pudieron cargar los POAs.",
       life: 3000,
     });
+=======
+function openEditModal(item) {
+  isEditing.value = true
+  form.value = {
+    id: item.id,
+    poa_department_id: item.poa_department_id ?? item.poaDepartment?.id ?? null,
+    strategic_objective_id: item.strategic_objective_id ?? null,
+    name: item.name ?? '',
+    description: item.description ?? '',
+    impact_description: item.impact_description ?? '',
+    unit: item.unit ?? '',
+    target_value: safeNumber(item.target_value, 0),
+    budget_allocated: safeNumber(item.budget_allocated, 0),
+>>>>>>> e91ec5d (ajuste enpoa)
   }
-};
+  showModal.value = true
+}
 
-const fetchStrategicObjectives = async () => {
+async function saveProduct() {
   try {
+<<<<<<< HEAD
     // Ajusta esta ruta si en tu backend se llama diferente
     const { data } = await apiClient.get("/admin/strategic-objectives");
     const list = normalizeArray(data);
@@ -169,158 +191,98 @@ const saveProduct = async () => {
   isLoading.value = true;
 
   try {
+=======
+    if (!form.value.poa_department_id) {
+      toast.add({ severity: 'warn', summary: 'Validación', detail: 'Seleccione un POA-Departamento.', life: 3000 })
+      return
+    }
+    if (!form.value.strategic_objective_id) {
+      toast.add({ severity: 'warn', summary: 'Validación', detail: 'Seleccione un objetivo estratégico.', life: 3000 })
+      return
+    }
+
+>>>>>>> e91ec5d (ajuste enpoa)
     const payload = {
-      poa_id: form.value.poa_id,
+      poa_department_id: form.value.poa_department_id,
       strategic_objective_id: form.value.strategic_objective_id,
-      department_id: form.value.department_id,
       name: form.value.name,
       description: form.value.description || null,
       impact_description: form.value.impact_description || null,
       unit: form.value.unit,
       target_value: form.value.target_value,
       budget_allocated: form.value.budget_allocated,
-    };
-
-    if (isEditing.value) {
-      await apiClient.put(`/admin/products/${form.value.id}`, payload);
-      toast.add({
-        severity: "success",
-        summary: "Actualizado",
-        detail: "Producto actualizado correctamente.",
-        life: 3000,
-      });
-    } else {
-      await apiClient.post("/admin/products", payload);
-      toast.add({
-        severity: "success",
-        summary: "Guardado",
-        detail: "Producto creado correctamente.",
-        life: 3000,
-      });
     }
 
-    showModal.value = false;
-    await fetchProducts();
-  } catch (error) {
-    const messages = error.response?.data?.errors
-      ? Object.values(error.response.data.errors).flat().join(" ")
-      : (error.response?.data?.message ?? "Ocurrió un error al guardar el producto.");
-    toast.add({
-      severity: "error",
-      summary: "Error",
-      detail: messages,
-      life: 5000,
-    });
-  } finally {
-    isLoading.value = false;
-  }
-};
+    if (isEditing.value && form.value.id) {
+      await productsStore.updateProduct(form.value.id, payload)
+      toast.add({ severity: 'success', summary: 'Actualizado', detail: 'Producto actualizado.', life: 2500 })
+    } else {
+      await productsStore.createProduct(payload)
+      toast.add({ severity: 'success', summary: 'Creado', detail: 'Producto creado.', life: 2500 })
+    }
 
-const deleteProduct = (item) => {
+    showModal.value = false
+    await productsStore.fetchProducts()
+  } catch (e) {
+    const msg =
+      e?.response?.data?.errors
+        ? Object.values(e.response.data.errors).flat().join(' ')
+        : e?.response?.data?.message || 'Error al guardar el producto.'
+    toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 5000 })
+  }
+}
+
+function confirmDelete(item) {
   confirm.require({
-    message: `¿Estás seguro de eliminar el producto "${item.name}"?`,
-    header: "Confirmación",
-    icon: "pi pi-exclamation-triangle",
-    acceptClass: "p-button-danger",
-    acceptLabel: "Sí, eliminar",
-    rejectLabel: "Cancelar",
+    message: `¿Eliminar el producto "${item.name}"?`,
+    header: 'Confirmación',
+    icon: 'pi pi-exclamation-triangle',
+    acceptClass: 'p-button-danger',
+    acceptLabel: 'Sí, eliminar',
+    rejectLabel: 'Cancelar',
     accept: async () => {
       try {
-        await apiClient.delete(`/admin/products/${item.id}`);
-        toast.add({
-          severity: "warn",
-          summary: "Eliminado",
-          detail: "Producto eliminado.",
-          life: 3000,
-        });
-        await fetchProducts();
-      } catch (error) {
-        toast.add({
-          severity: "error",
-          summary: "Error",
-          detail: error.response?.data?.message ?? "No se pudo eliminar el producto.",
-          life: 4000,
-        });
+        await productsStore.deleteProduct(item.id)
+        toast.add({ severity: 'warn', summary: 'Eliminado', detail: 'Producto eliminado.', life: 2500 })
+        await productsStore.fetchProducts()
+      } catch (e) {
+        toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudo eliminar.', life: 4000 })
       }
     },
-  });
-};
-
-/* ============================
-      UI ACTIONS
-============================ */
-const resetForm = () => {
-  form.value = {
-    id: null,
-    poa_id: null,
-    strategic_objective_id: null,
-    department_id: null,
-    name: "",
-    description: "",
-    impact_description: "",
-    unit: "",
-    target_value: 0,
-    budget_allocated: 0,
-  };
-};
-
-const openNewModal = () => {
-  isEditing.value = false;
-  resetForm();
-  showModal.value = true;
-};
-
-const openEditModal = (item) => {
-  isEditing.value = true;
-
-  form.value = {
-    id: item.id,
-    poa_id: item.poa_id,
-    strategic_objective_id: item.strategic_objective_id,
-    department_id: item.department_id,
-    name: item.name ?? "",
-    description: item.description ?? "",
-    impact_description: item.impact_description ?? "",
-    unit: item.unit ?? "",
-    target_value: safeNumber(item.target_value, 0),
-    budget_allocated: safeNumber(item.budget_allocated, 0),
-  };
-
-  showModal.value = true;
-};
+  })
+}
 
 function onPageChange(evt) {
-  first.value = evt.first;
-  rows.value = evt.rows;
-  page.value = Math.floor(evt.first / evt.rows) + 1;
-  fetchProducts();
+  productsStore.setPagingFromEvent(evt)
+  productsStore.fetchProducts().catch(() => {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar los productos.', life: 3000 })
+  })
 }
 
 function doSearch() {
-  page.value = 1;
-  first.value = 0;
-  fetchProducts();
+  productsStore.resetPaging()
+  productsStore.fetchProducts().catch(() => {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar los productos.', life: 3000 })
+  })
 }
 
 function clearSearch() {
-  search.value = "";
-  page.value = 1;
-  first.value = 0;
-  fetchProducts();
+  productsStore.search = ''
+  productsStore.resetPaging()
+  productsStore.fetchProducts().catch(() => {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar los productos.', life: 3000 })
+  })
 }
 
-function trunc(txt, max = 60) {
-  if (!txt) return "—";
-  const s = String(txt);
-  return s.length > max ? s.slice(0, max) + "…" : s;
-}
-
-onMounted(() => {
-  fetchProducts();
-  fetchPOAs();
-  fetchStrategicObjectives();
-  fetchDepartments();
-});
+onMounted(async () => {
+  try {
+    await productsStore.fetchProducts()
+    await poaDeptStore.fetchAll()
+    await fetchStrategicObjectives()
+  } catch (e) {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudo inicializar Productos.', life: 4000 })
+  }
+})
 </script>
 
 <template>
@@ -329,78 +291,54 @@ onMounted(() => {
       <template #title>
         <div class="flex items-center justify-between">
           <h2 class="text-xl font-bold text-gray-900">Gestión de Productos</h2>
+          <Button label="Nuevo Producto" icon="pi pi-plus" class="p-button-primary" @click="openNewModal" />
         </div>
       </template>
 
       <template #content>
-        <!-- TOOLBAR -->
         <Toolbar class="mb-4 bg-gray-50 border-gray-200 rounded-lg">
           <template #start>
             <div class="flex items-center gap-2">
-              <InputText
-                v-model="search"
-                placeholder="Buscar por nombre..."
-                @keyup.enter="doSearch"
-              />
-              <Button
-                icon="pi pi-search"
-                label="Buscar"
-                class="p-button-secondary"
-                @click="doSearch"
-              />
-              <Button
-                icon="pi pi-times"
-                label="Limpiar"
-                class="p-button-text"
-                @click="clearSearch"
-              />
+              <InputText v-model="productsStore.search" placeholder="Buscar por nombre..." @keyup.enter="doSearch" />
+              <Button icon="pi pi-search" label="Buscar" class="p-button-secondary" @click="doSearch" />
+              <Button icon="pi pi-times" label="Limpiar" class="p-button-text" @click="clearSearch" />
             </div>
-          </template>
-
-          <template #end>
-            <Button
-              label="Nuevo Producto"
-              icon="pi pi-plus"
-              class="p-button-primary"
-              @click="openNewModal"
-            />
           </template>
         </Toolbar>
 
-        <!-- LOADING -->
-        <div v-if="isLoading" class="flex justify-center items-center py-8">
+        <div v-if="productsStore.isLoading" class="flex justify-center items-center py-8">
           <ProgressSpinner />
         </div>
 
-        <!-- TABLA -->
         <DataTable
           v-else
-          :value="products"
+          :value="productsStore.products"
           responsiveLayout="scroll"
           class="p-datatable-sm"
           stripedRows
           :paginator="true"
-          :rows="rows"
-          :first="first"
-          :totalRecords="totalRecords"
+          :rows="productsStore.rows"
+          :first="productsStore.first"
+          :totalRecords="productsStore.totalRecords"
           lazy
           @page="onPageChange"
         >
-          <Column header="POA Año">
+          <Column header="POA / Depto">
             <template #body="{ data }">
-              {{ data.poa?.year ?? "—" }}
+              <div class="text-sm">
+                <div class="font-medium">
+                  {{ data.poaDepartment?.poa?.year ?? data.poa_department?.poa_year ?? data.poa_year ?? '—' }}
+                </div>
+                <div class="text-xs text-gray-500">
+                  {{ data.poaDepartment?.department?.name ?? data.department?.name ?? '—' }}
+                </div>
+              </div>
             </template>
           </Column>
 
           <Column header="Objetivo Estratégico">
             <template #body="{ data }">
-              {{ data.strategic_objective?.name ?? data.strategicObjective?.name ?? "—" }}
-            </template>
-          </Column>
-
-          <Column header="Departamento">
-            <template #body="{ data }">
-              {{ data.department?.name ?? "—" }}
+              {{ data.strategic_objective?.name ?? data.strategicObjective?.name ?? '—' }}
             </template>
           </Column>
 
@@ -422,19 +360,11 @@ onMounted(() => {
           <Column field="target_value" header="Meta" sortable />
           <Column field="budget_allocated" header="Presupuesto" sortable />
 
-          <Column header="Acciones">
-            <template #body="slotProps">
+          <Column header="Acciones" style="width:140px">
+            <template #body="{ data }">
               <div class="flex space-x-2">
-                <Button
-                  icon="pi pi-pencil"
-                  class="p-button-text p-button-sm"
-                  @click="openEditModal(slotProps.data)"
-                />
-                <Button
-                  icon="pi pi-trash"
-                  class="p-button-text p-button-sm p-button-danger"
-                  @click="deleteProduct(slotProps.data)"
-                />
+                <Button icon="pi pi-pencil" class="p-button-text p-button-sm" @click="openEditModal(data)" />
+                <Button icon="pi pi-trash" class="p-button-text p-button-sm p-button-danger" @click="confirmDelete(data)" />
               </div>
             </template>
           </Column>
@@ -449,24 +379,23 @@ onMounted(() => {
       </template>
     </Card>
 
-    <!-- MODAL -->
-    <Dialog
-      v-model:visible="showModal"
-      :header="isEditing ? 'Editar Producto' : 'Nuevo Producto'"
-      :modal="true"
-      class="w-full max-w-2xl mx-4"
-    >
+    <!-- Modal -->
+    <Dialog v-model:visible="showModal" :header="isEditing ? 'Editar Producto' : 'Nuevo Producto'" :modal="true" class="w-full max-w-2xl mx-4">
       <div class="space-y-4 p-2">
         <div>
-          <label class="block text-sm font-medium mb-2">POA</label>
+          <label class="block text-sm font-medium mb-2">POA - Departamento</label>
           <Dropdown
-            v-model="form.poa_id"
-            :options="poas"
+            v-model="form.poa_department_id"
+            :options="poaDepartmentOptions"
             optionLabel="label"
             optionValue="id"
-            placeholder="Seleccione un POA"
+            placeholder="Seleccione..."
             class="w-full"
+            filter
           />
+          <small v-if="!authStore.canViewGeneralPoa" class="text-gray-500">
+            Estás viendo solo opciones de tu departamento.
+          </small>
         </div>
 
         <div>
@@ -476,24 +405,10 @@ onMounted(() => {
             :options="strategicObjectives"
             optionLabel="label"
             optionValue="id"
-            placeholder="Seleccione un objetivo"
+            placeholder="Seleccione..."
             class="w-full"
+            filter
           />
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium mb-2">Departamento (Unidad ejecutora)</label>
-          <Dropdown
-            v-model="form.department_id"
-            :options="departments"
-            optionLabel="label"
-            optionValue="id"
-            placeholder="Seleccione un departamento"
-            class="w-full"
-          />
-          <small class="text-gray-500">
-            Nota: si tu usuario no es admin, el backend puede ignorar este campo y asignarlo automáticamente.
-          </small>
         </div>
 
         <div>
@@ -516,31 +431,22 @@ onMounted(() => {
           <InputText v-model="form.unit" class="w-full" />
         </div>
 
-        <div>
-          <label class="block text-sm font-medium mb-2">Meta</label>
-          <InputText v-model="form.target_value" type="number" class="w-full" />
-        </div>
-
-        <div>
-          <label class="block text-sm font-medium mb-2">Presupuesto Asignado</label>
-          <InputText v-model="form.budget_allocated" type="number" class="w-full" />
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium mb-2">Meta</label>
+            <InputNumber v-model="form.target_value" class="w-full" :minFractionDigits="0" :maxFractionDigits="2" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-2">Presupuesto Asignado</label>
+            <InputNumber v-model="form.budget_allocated" class="w-full" :minFractionDigits="0" :maxFractionDigits="2" />
+          </div>
         </div>
       </div>
 
       <template #footer>
         <div class="flex justify-end space-x-3 pt-4">
-          <Button
-            label="Cancelar"
-            icon="pi pi-times"
-            class="p-button-text"
-            @click="showModal = false"
-          />
-          <Button
-            label="Guardar"
-            icon="pi pi-check"
-            class="p-button-primary"
-            @click="saveProduct"
-          />
+          <Button label="Cancelar" icon="pi pi-times" class="p-button-text" @click="showModal = false" />
+          <Button label="Guardar" icon="pi pi-check" class="p-button-primary" @click="saveProduct" />
         </div>
       </template>
     </Dialog>

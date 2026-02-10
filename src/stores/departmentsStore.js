@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import apiClient from '../api/axios'
 
 export const useDepartmentsStore = defineStore('departments', () => {
@@ -16,5 +16,13 @@ export const useDepartmentsStore = defineStore('departments', () => {
     }
   }
 
-  return { departments, isLoading, fetchDepartments }
+  const departmentOptions = computed(() =>
+    departments.value.map(d => ({
+      label: `${d.name}${d.code ? ` (${d.code})` : ''}`,
+      value: d.id,
+      raw: d,
+    }))
+  )
+
+  return { departments, departmentOptions, isLoading, fetchDepartments }
 })
