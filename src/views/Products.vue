@@ -7,6 +7,9 @@ import { useProductsStore } from '../stores/productsStore'
 import { usePoaDepartmentsStore } from '../stores/poaDepartmentsStore'
 import { useAuthStore } from '../stores/authStore'
 
+import apiClient from '../api/axios'
+
+// PrimeVue
 import Button from 'primevue/button'
 import Card from 'primevue/card'
 import DataTable from 'primevue/datatable'
@@ -33,7 +36,7 @@ const strategicObjectives = ref([])
 
 const form = ref({
   id: null,
-  poa_department_id: null,              // ✅ nuevo
+  poa_department_id: null, // ✅ nuevo
   strategic_objective_id: null,
   name: '',
   description: '',
@@ -43,58 +46,69 @@ const form = ref({
   budget_allocated: 0,
 })
 
-function parseSO(data) {
-  const arr = Array.isArray(data) ? data : (data.data ?? [])
-  return arr.map(o => ({ id: o.id, label: o.name }))
+function normalizeArray(payload) {
+  if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload?.data)) return payload.data
+  if (Array.isArray(payload?.data?.data)) return payload.data.data
+  return []
 }
-
-const poaDepartmentOptions = computed(() => {
-  const all = poaDeptStore.allPoaDepartments || []
-
-  // si NO puede ver general, filtra al depto del usuario
-  const filtered = authStore.canViewGeneralPoa
-    ? all
-    : all.filter(x => x.department_id === authStore.user?.department_id)
-
-  return filtered.map(pd => ({
-    id: pd.id,
-    label: `${pd.poa?.year ?? pd.poa_year ?? 'POA'} · ${pd.department?.name ?? pd.department_name ?? pd.department_id} · v${pd.version ?? 1} · ${pd.status ?? 'pendiente'}`,
-    raw: pd,
-  }))
-})
 
 function safeNumber(val, fallback = 0) {
   const n = Number(val)
   return Number.isFinite(n) ? n : fallback
 }
 
-<<<<<<< HEAD
-function normalizeArray(payload) {
-  if (Array.isArray(payload)) return payload;
-  if (Array.isArray(payload?.data)) return payload.data;
-  if (Array.isArray(payload?.data?.data)) return payload.data.data;
-  return [];
-}
-
-/* ============================
-      API LOADERS
-============================ */
-const fetchProducts = async () => {
-  isLoading.value = true;
-=======
 function trunc(txt, max = 60) {
   if (!txt) return '—'
   const s = String(txt)
   return s.length > max ? s.slice(0, max) + '…' : s
 }
->>>>>>> e91ec5d (ajuste enpoa)
 
+/** ============================
+ *  DROPDOWN: POA - Department
+ *  (cache global en store: allPoaDepartments)
+ ============================ */
+const poaDepartmentOptions = computed(() => {
+  const all = poaDeptStore.allPoaDepartments || []
+
+  const filtered = authStore.canViewGeneralPoa
+    ? all
+    : all.filter((x) => Number(x.department_id) === Number(authStore.user?.department_id))
+
+  return filtered.map((pd) => {
+    const year = pd.poa?.year ?? pd.poa_year ?? pd.poa?.year ?? 'POA'
+    const deptName = pd.department?.name ?? pd.department_name ?? `Depto ${pd.department_id}`
+    const ver = pd.version ?? 1
+    const status = pd.status ?? 'pendiente'
+    return {
+      id: pd.id,
+      label: `${year} · ${deptName} · v${ver} · ${status}`,
+      raw: pd,
+    }
+  })
+})
+
+/** ============================
+ *  LOAD Strategic Objectives
+ ============================ */
 async function fetchStrategicObjectives() {
-  const { default: apiClient } = await import('../api/axios')
-  const { data } = await apiClient.get('/admin/strategic-objectives')
-  strategicObjectives.value = parseSO(data)
+  try {
+    const { data } = await apiClient.get('/admin/strategic-objectives')
+    const list = normalizeArray(data)
+    strategicObjectives.value = list.map((o) => ({ id: o.id, label: o.name }))
+  } catch (e) {
+    toast.add({
+      severity: 'error',
+      summary: 'Error',
+      detail: 'No se pudieron cargar los objetivos estratégicos.',
+      life: 3000,
+    })
+  }
 }
 
+/** ============================
+ *  UI actions
+ ============================ */
 function openNewModal() {
   isEditing.value = false
   form.value = {
@@ -111,87 +125,36 @@ function openNewModal() {
   showModal.value = true
 }
 
-<<<<<<< HEAD
-const fetchPOAs = async () => {
-  try {
-    const { data } = await apiClient.get("/admin/poas");
-    const list = normalizeArray(data);
-    poas.value = list.map((p) => ({
-      id: p.id,
-      label: `${p.year} - ${p.strategic_objective?.name ?? "Sin objetivo"}`,
-    }));
-  } catch {
-    toast.add({
-      severity: "error",
-      summary: "Error",
-      detail: "No se pudieron cargar los POAs.",
-      life: 3000,
-    });
-=======
 function openEditModal(item) {
   isEditing.value = true
   form.value = {
     id: item.id,
-    poa_department_id: item.poa_department_id ?? item.poaDepartment?.id ?? null,
-    strategic_objective_id: item.strategic_objective_id ?? null,
+    // soporta varios shapes (según backend)
+    poa_department_id:
+      item.poa_department_id ??
+      item.poaDepartment?.id ??
+      item.poa_department?.id ??
+      null,
+    strategic_objective_id:
+      item.strategic_objective_id ??
+      item.strategic_objective?.id ??
+      item.strategicObjective?.id ??
+      null,
     name: item.name ?? '',
     description: item.description ?? '',
     impact_description: item.impact_description ?? '',
     unit: item.unit ?? '',
     target_value: safeNumber(item.target_value, 0),
     budget_allocated: safeNumber(item.budget_allocated, 0),
->>>>>>> e91ec5d (ajuste enpoa)
   }
   showModal.value = true
 }
 
+/** ============================
+ *  CRUD
+ ============================ */
 async function saveProduct() {
   try {
-<<<<<<< HEAD
-    // Ajusta esta ruta si en tu backend se llama diferente
-    const { data } = await apiClient.get("/admin/strategic-objectives");
-    const list = normalizeArray(data);
-    strategicObjectives.value = list.map((o) => ({
-      id: o.id,
-      label: o.name,
-    }));
-  } catch {
-    toast.add({
-      severity: "error",
-      summary: "Error",
-      detail: "No se pudieron cargar los objetivos estratégicos.",
-      life: 3000,
-    });
-  }
-};
-
-const fetchDepartments = async () => {
-  try {
-    // Ajusta esta ruta si en tu backend se llama diferente
-    const { data } = await apiClient.get("/admin/getdepartments");
-    const list = normalizeArray(data);
-    departments.value = list.map((d) => ({
-      id: d.id,
-      label: d.name   }));
-  } catch {
-    toast.add({
-      severity: "error",
-      summary: "Error",
-      detail: "No se pudieron cargar los departamentos.",
-      life: 3000,
-    });
-  }
-};
-
-
-/* ============================
-      CRUD
-============================ */
-const saveProduct = async () => {
-  isLoading.value = true;
-
-  try {
-=======
     if (!form.value.poa_department_id) {
       toast.add({ severity: 'warn', summary: 'Validación', detail: 'Seleccione un POA-Departamento.', life: 3000 })
       return
@@ -200,17 +163,20 @@ const saveProduct = async () => {
       toast.add({ severity: 'warn', summary: 'Validación', detail: 'Seleccione un objetivo estratégico.', life: 3000 })
       return
     }
+    if (!form.value.name?.trim()) {
+      toast.add({ severity: 'warn', summary: 'Validación', detail: 'El nombre del producto es obligatorio.', life: 3000 })
+      return
+    }
 
->>>>>>> e91ec5d (ajuste enpoa)
     const payload = {
       poa_department_id: form.value.poa_department_id,
       strategic_objective_id: form.value.strategic_objective_id,
       name: form.value.name,
       description: form.value.description || null,
       impact_description: form.value.impact_description || null,
-      unit: form.value.unit,
-      target_value: form.value.target_value,
-      budget_allocated: form.value.budget_allocated,
+      unit: form.value.unit || '',
+      target_value: safeNumber(form.value.target_value, 0),
+      budget_allocated: safeNumber(form.value.budget_allocated, 0),
     }
 
     if (isEditing.value && form.value.id) {
@@ -252,6 +218,9 @@ function confirmDelete(item) {
   })
 }
 
+/** ============================
+ *  DataTable controls (Pinia)
+ ============================ */
 function onPageChange(evt) {
   productsStore.setPagingFromEvent(evt)
   productsStore.fetchProducts().catch(() => {
@@ -274,10 +243,16 @@ function clearSearch() {
   })
 }
 
+/** ============================
+ *  INIT
+ ============================ */
 onMounted(async () => {
   try {
     await productsStore.fetchProducts()
+
+    // dropdown de POA-Department (usa el método compatible con tus rutas actuales)
     await poaDeptStore.fetchAll()
+
     await fetchStrategicObjectives()
   } catch (e) {
     toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudo inicializar Productos.', life: 4000 })
@@ -299,7 +274,11 @@ onMounted(async () => {
         <Toolbar class="mb-4 bg-gray-50 border-gray-200 rounded-lg">
           <template #start>
             <div class="flex items-center gap-2">
-              <InputText v-model="productsStore.search" placeholder="Buscar por nombre..." @keyup.enter="doSearch" />
+              <InputText
+                v-model="productsStore.search"
+                placeholder="Buscar por nombre..."
+                @keyup.enter="doSearch"
+              />
               <Button icon="pi pi-search" label="Buscar" class="p-button-secondary" @click="doSearch" />
               <Button icon="pi pi-times" label="Limpiar" class="p-button-text" @click="clearSearch" />
             </div>
@@ -330,7 +309,7 @@ onMounted(async () => {
                   {{ data.poaDepartment?.poa?.year ?? data.poa_department?.poa_year ?? data.poa_year ?? '—' }}
                 </div>
                 <div class="text-xs text-gray-500">
-                  {{ data.poaDepartment?.department?.name ?? data.department?.name ?? '—' }}
+                  {{ data.poaDepartment?.department?.name ?? data.department?.name ?? data.poa_department?.department_name ?? '—' }}
                 </div>
               </div>
             </template>
@@ -360,7 +339,7 @@ onMounted(async () => {
           <Column field="target_value" header="Meta" sortable />
           <Column field="budget_allocated" header="Presupuesto" sortable />
 
-          <Column header="Acciones" style="width:140px">
+          <Column header="Acciones" style="width: 140px">
             <template #body="{ data }">
               <div class="flex space-x-2">
                 <Button icon="pi pi-pencil" class="p-button-text p-button-sm" @click="openEditModal(data)" />
@@ -380,7 +359,12 @@ onMounted(async () => {
     </Card>
 
     <!-- Modal -->
-    <Dialog v-model:visible="showModal" :header="isEditing ? 'Editar Producto' : 'Nuevo Producto'" :modal="true" class="w-full max-w-2xl mx-4">
+    <Dialog
+      v-model:visible="showModal"
+      :header="isEditing ? 'Editar Producto' : 'Nuevo Producto'"
+      :modal="true"
+      class="w-full max-w-2xl mx-4"
+    >
       <div class="space-y-4 p-2">
         <div>
           <label class="block text-sm font-medium mb-2">POA - Departamento</label>
@@ -392,6 +376,7 @@ onMounted(async () => {
             placeholder="Seleccione..."
             class="w-full"
             filter
+            showClear
           />
           <small v-if="!authStore.canViewGeneralPoa" class="text-gray-500">
             Estás viendo solo opciones de tu departamento.
@@ -408,6 +393,7 @@ onMounted(async () => {
             placeholder="Seleccione..."
             class="w-full"
             filter
+            showClear
           />
         </div>
 
