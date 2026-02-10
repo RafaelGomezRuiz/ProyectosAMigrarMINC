@@ -89,8 +89,9 @@ const login365 = async () => {
 
     const { access_token, user } = response.data;
 
-    localStorage.setItem("token", access_token);
-    localStorage.setItem("user", JSON.stringify(user));
+    sessionStorage.setItem("token", access_token);
+    sessionStorage.setItem("token_type", "Bearer");
+    sessionStorage.setItem("user", JSON.stringify(user));
 
     router.push({ name: "Dashboard" });
 

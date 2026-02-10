@@ -24,9 +24,9 @@ function shouldScopeByDepartment(url) {
 }
 
 apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token')
-  const tokenType = localStorage.getItem('token_type') || 'Bearer'
-  const userRaw = localStorage.getItem('user')
+  const token = sessionStorage.getItem('token')
+  const tokenType = sessionStorage.getItem('token_type') || 'Bearer'
+  const userRaw = sessionStorage.getItem('user')
 
   if (token) {
     config.headers.Authorization = `${tokenType} ${token}`
@@ -61,7 +61,7 @@ apiClient.interceptors.request.use((config) => {
 
 let isHandling401 = false
 const isAuthEndpoint = (url) =>
-  typeof url === 'string' && (url.includes('/login') || url.includes('/logout'))
+  typeof url === 'string' && (url.includes('/login') || url.includes('/logout') || url.includes('/refresh'))
 
 async function redirectToLoginSPA() {
   try {
@@ -77,6 +77,31 @@ apiClient.interceptors.response.use(
   async (error) => {
     const status = error?.response?.status
     const url = error?.config?.url || ''
+
+    if (status === 401 && !isAuthEndpoint(url)) {
+      const originalRequest = error.config || {}
+
+      if (!originalRequest._retry) {
+        originalRequest._retry = true
+
+        try {
+          const { useAuthStore } = await import('../stores/authStore')
+          const refreshed = await useAuthStore().refreshToken()
+
+          if (refreshed) {
+            const token = sessionStorage.getItem('token')
+            const tokenType = sessionStorage.getItem('token_type') || 'Bearer'
+            if (token) {
+              originalRequest.headers = originalRequest.headers || {}
+              originalRequest.headers.Authorization = `${tokenType} ${token}`
+            }
+            return apiClient(originalRequest)
+          }
+        } catch {
+          // fall through to logout
+        }
+      }
+    }
 
     if (status === 401) {
       if (isAuthEndpoint(url)) {

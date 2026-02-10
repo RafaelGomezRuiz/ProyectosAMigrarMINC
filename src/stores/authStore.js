@@ -2,13 +2,15 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import apiClient from '../api/axios'
 
+const storage = sessionStorage
+
 export const useAuthStore = defineStore('auth', () => {
-  const user = ref(JSON.parse(localStorage.getItem('user') || 'null'))
-  const token = ref(localStorage.getItem('token') || null)
-  const tokenType = ref(localStorage.getItem('token_type') || 'Bearer')
+  const user = ref(JSON.parse(storage.getItem('user') || 'null'))
+  const token = ref(storage.getItem('token') || null)
+  const tokenType = ref(storage.getItem('token_type') || 'Bearer')
 
   // dept info (para mostrar nombre)
-  const department = ref(JSON.parse(localStorage.getItem('department') || 'null'))
+  const department = ref(JSON.parse(storage.getItem('department') || 'null'))
 
   const isAuthenticated = computed(() => !!token.value)
 
@@ -25,7 +27,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function loadDepartmentName() {
     if (!departmentId.value) {
       department.value = null
-      localStorage.removeItem('department')
+      storage.removeItem('department')
       return
     }
 
@@ -38,11 +40,11 @@ export const useAuthStore = defineStore('auth', () => {
       const list = Array.isArray(data) ? data : (data?.data ?? [])
       const found = list.find(d => Number(d.id) === Number(departmentId.value))
       department.value = found ? { id: found.id, name: found.name, code: found.code } : { id: departmentId.value, name: `Dept #${departmentId.value}` }
-      localStorage.setItem('department', JSON.stringify(department.value))
+      storage.setItem('department', JSON.stringify(department.value))
     } catch (e) {
       // fallback sin romper el login
       department.value = { id: departmentId.value, name: `Dept #${departmentId.value}` }
-      localStorage.setItem('department', JSON.stringify(department.value))
+      storage.setItem('department', JSON.stringify(department.value))
     }
   }
 
@@ -54,9 +56,9 @@ export const useAuthStore = defineStore('auth', () => {
       tokenType.value = data.token_type || 'Bearer'
       user.value = data.user ?? null
 
-      localStorage.setItem('token', token.value)
-      localStorage.setItem('token_type', tokenType.value)
-      localStorage.setItem('user', JSON.stringify(user.value))
+      storage.setItem('token', token.value)
+      storage.setItem('token_type', tokenType.value)
+      storage.setItem('user', JSON.stringify(user.value))
 
       // ✅ cargar dept name para UI
       await loadDepartmentName()
@@ -83,16 +85,35 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = null
       department.value = null
 
-      localStorage.removeItem('token')
-      localStorage.removeItem('token_type')
-      localStorage.removeItem('user')
-      localStorage.removeItem('department')
+      storage.removeItem('token')
+      storage.removeItem('token_type')
+      storage.removeItem('user')
+      storage.removeItem('department')
     }
   }
 
   function setUser(nextUser) {
     user.value = nextUser
-    localStorage.setItem('user', JSON.stringify(user.value))
+    storage.setItem('user', JSON.stringify(user.value))
+  }
+
+  async function refreshToken() {
+    if (!token.value) return false
+
+    try {
+      const { data } = await apiClient.post('/admin/refresh')
+
+      const nextToken = data.access_token || data.token
+      if (!nextToken) return false
+
+      token.value = nextToken
+      tokenType.value = data.token_type || 'Bearer'
+      storage.setItem('token', token.value)
+      storage.setItem('token_type', tokenType.value)
+      return true
+    } catch {
+      return false
+    }
   }
 
   return {
@@ -114,5 +135,6 @@ export const useAuthStore = defineStore('auth', () => {
     logout,
     setUser,
     loadDepartmentName,
+    refreshToken,
   }
 })

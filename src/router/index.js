@@ -179,6 +179,14 @@ router.beforeEach((to, from, next) => {
 
   const requiresAuth = to.meta.requiresAuth === true
 
+  // Hidratar desde sessionStorage si el store está vacío
+  if (!auth.token) {
+    const t = sessionStorage.getItem('token')
+    const u = sessionStorage.getItem('user')
+    if (t) auth.token = t
+    if (u) auth.user = JSON.parse(u)
+  }
+
   if (requiresAuth && !auth.isAuthenticated) {
     return next({ name: 'Login', query: { redirect: to.fullPath } })
   }
