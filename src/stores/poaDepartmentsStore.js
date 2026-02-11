@@ -8,20 +8,26 @@ function normalizeList(data) {
 
 export const usePoaDepartmentsStore = defineStore('poaDepartments', {
   state: () => ({
-    // lista de poa_department para un POA específico (modal)
     poaDepartments: [],
     isLoading: false,
 
-    // cache global para dropdown en Products (opcional)
     allPoaDepartments: [],
     loadingAll: false,
   }),
 
+  getters: {
+    // ✅ para dropdowns: label amigable
+    dropdownOptions(state) {
+      return (state.allPoaDepartments || []).map((x) => ({
+        id: x.id,
+        // ejemplo: "2025 - Dirección TIC (v1)"
+        label: `${x?.poa?.year ?? x?.poa_year ?? ''} - ${x?.department?.name ?? 'Depto'}${x?.version ? ` (v${x.version})` : ''}`,
+        raw: x,
+      }))
+    },
+  },
+
   actions: {
-    /**
-     * GET /admin/poas/{poa}/departments  ✅ existe
-     * Fallback: si can_view_general_poa=false, filtra por department_id del usuario
-     */
     async fetchByPoa(poaId) {
       const auth = useAuthStore()
 
@@ -35,7 +41,7 @@ export const usePoaDepartmentsStore = defineStore('poaDepartments', {
         const { data } = await apiClient.get(`/admin/poas/${poaId}/departments`)
         let list = normalizeList(data)
 
-        // ✅ Fallback front (seguridad): solo mi depto si no puede ver general
+        // ✅ Backend ya filtra, pero dejamos fallback front
         if (!auth.canViewGeneralPoa) {
           const deptId = auth.user?.department_id
           list = list.filter((x) => Number(x.department_id) === Number(deptId))
@@ -47,83 +53,60 @@ export const usePoaDepartmentsStore = defineStore('poaDepartments', {
       }
     },
 
-    /**
-     * POST /admin/poas/{poa}/departments ✅ existe
-     * payload: { department_id, version?, estimated_budget?, approved_budget?, status? }
-     */
     async createForPoa(poaId, payload) {
       const { data } = await apiClient.post(`/admin/poas/${poaId}/departments`, payload)
       return data
     },
 
-    /**
-     * PUT /admin/poa-departments/{poaDepartment} ✅ existe
-     */
     async updatePoaDepartment(id, payload) {
       const { data } = await apiClient.put(`/admin/poa-departments/${id}`, payload)
       return data
     },
 
-    /**
-     * DELETE NO existe en tus rutas.
-     * Para no “romper funcionalidad”, lo dejamos pero lanzamos error claro.
-     * (Si luego agregas Route::delete('/poa-departments/{poaDepartment}', ...),
-     *  este método ya funcionará.)
-     */
     async deletePoaDepartment(id) {
       throw new Error(
         'DELETE /admin/poa-departments/{id} no está definido en api.php. Agrega la ruta si necesitas eliminar.'
       )
-      // await apiClient.delete(`/admin/poa-departments/${id}`)
     },
 
     /**
-     * ❗GET /admin/poa-departments NO existe.
-     * Para conservar "fetchAll" sin perder funcionalidad:
-     * - Carga POAs
-     * - Por cada POA, carga sus departments
-     * - Aplana y guarda en allPoaDepartments
-     *
-     * Esto es más pesado, pero es compatible con tu backend actual.
-     * (Si luego creas GET /admin/poa-departments, puedes volver a la versión simple.)
+     * ✅ fetchAll(): construye allPoaDepartments sin endpoint global
+     * - Trae POAs
+     * - Trae departments por POA en paralelo
+     * - Aplana
      */
     async fetchAll(params = {}) {
       const auth = useAuthStore()
 
       this.loadingAll = true
       try {
-        // 1) Traer POAs (usa paginación grande si quieres)
         const { data: poaData } = await apiClient.get('/admin/poas', {
           params: { per_page: 200, ...params },
         })
         const poas = normalizeList(poaData)
 
-        // 2) Traer poaDepartments por POA
-        const all = []
-        for (const poa of poas) {
-          const poaId = poa.id
-          if (!poaId) continue
+        // paralelo (más rápido que for-await)
+        const results = await Promise.all(
+          poas
+            .filter((p) => p?.id)
+            .map(async (poa) => {
+              const { data } = await apiClient.get(`/admin/poas/${poa.id}/departments`)
+              let list = normalizeList(data)
 
-          const { data } = await apiClient.get(`/admin/poas/${poaId}/departments`)
-          let list = normalizeList(data)
+              if (!auth.canViewGeneralPoa) {
+                const deptId = auth.user?.department_id
+                list = list.filter((x) => Number(x.department_id) === Number(deptId))
+              }
 
-          // fallback permisos
-          if (!auth.canViewGeneralPoa) {
-            const deptId = auth.user?.department_id
-            list = list.filter((x) => Number(x.department_id) === Number(deptId))
-          }
+              return list.map((x) => ({
+                ...x,
+                poa: x.poa ?? { id: poa.id, year: poa.year },
+                poa_year: x.poa_year ?? poa.year,
+              }))
+            })
+        )
 
-          // (opcional) agrega campos del POA para labels
-          list = list.map((x) => ({
-            ...x,
-            poa: x.poa ?? { id: poaId, year: poa.year },
-            poa_year: x.poa_year ?? poa.year,
-          }))
-
-          all.push(...list)
-        }
-
-        this.allPoaDepartments = all
+        this.allPoaDepartments = results.flat()
       } finally {
         this.loadingAll = false
       }

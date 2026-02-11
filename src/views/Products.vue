@@ -1,19 +1,17 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
 
 import { useProductsStore } from '../stores/productsStore'
 import { usePoaDepartmentsStore } from '../stores/poaDepartmentsStore'
 import { useAuthStore } from '../stores/authStore'
-
 import apiClient from '../api/axios'
 
 // PrimeVue
 import Button from 'primevue/button'
 import Card from 'primevue/card'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
 import Dropdown from 'primevue/dropdown'
@@ -21,6 +19,10 @@ import Textarea from 'primevue/textarea'
 import ProgressSpinner from 'primevue/progressspinner'
 import Toolbar from 'primevue/toolbar'
 import InputNumber from 'primevue/inputnumber'
+import Tag from 'primevue/tag'
+
+const route = useRoute()
+const router = useRouter()
 
 const toast = useToast()
 const confirm = useConfirm()
@@ -29,6 +31,24 @@ const productsStore = useProductsStore()
 const poaDeptStore = usePoaDepartmentsStore()
 const authStore = useAuthStore()
 
+/* =========================================================
+  NAV CONTEXT:
+  - Si vienes desde POA.vue -> /products?poa_department_id=#
+========================================================= */
+const selectedPoaDepartmentId = ref(route.query.poa_department_id ? Number(route.query.poa_department_id) : null)
+
+watch(
+  () => route.query.poa_department_id,
+  (v) => {
+    selectedPoaDepartmentId.value = v ? Number(v) : null
+    // refresca listado si cambió
+    doSearch()
+  }
+)
+
+/* ============================
+  UI: Modal CRUD
+============================ */
 const showModal = ref(false)
 const isEditing = ref(false)
 
@@ -62,7 +82,7 @@ function safeNumber(val, fallback = 0) {
   return Number.isFinite(n) ? n : fallback
 }
 
-function trunc(txt, max = 60) {
+function trunc(txt, max = 70) {
   if (!txt) return '—'
   const s = String(txt)
   return s.length > max ? s.slice(0, max) + '…' : s
@@ -82,7 +102,7 @@ const poaDepartmentOptions = computed(() => {
     : all.filter((x) => Number(x.department_id) === Number(authStore.user?.department_id))
 
   return filtered.map((pd) => {
-    const year = pd.poa?.year ?? pd.poa_year ?? pd.poa?.year ?? 'POA'
+    const year = pd.poa?.year ?? pd.poa_year ?? 'POA'
     const deptName = pd.department?.name ?? pd.department_name ?? `Depto ${pd.department_id}`
     const ver = pd.version ?? 1
     const status = pd.status ?? 'pendiente'
@@ -94,6 +114,11 @@ const poaDepartmentOptions = computed(() => {
   })
 })
 
+const selectedPoaDepartmentLabel = computed(() => {
+  if (!selectedPoaDepartmentId.value) return null
+  return poaDepartmentOptions.value.find(o => Number(o.id) === Number(selectedPoaDepartmentId.value))?.label ?? null
+})
+
 /** ============================
  *  LOAD Strategic Objectives
  ============================ */
@@ -102,7 +127,7 @@ async function fetchStrategicObjectives() {
     const { data } = await apiClient.get('/admin/strategic-objectives')
     const list = normalizeArray(data)
     strategicObjectives.value = list.map((o) => ({ id: o.id, label: o.name }))
-  } catch (e) {
+  } catch {
     toast.add({
       severity: 'error',
       summary: 'Error',
@@ -119,7 +144,7 @@ function openNewModal() {
   isEditing.value = false
   form.value = {
     id: null,
-    poa_department_id: null,
+    poa_department_id: selectedPoaDepartmentId.value ?? null,
     strategic_objective_id: null,
     name: '',
     description: '',
@@ -135,7 +160,6 @@ function openEditModal(item) {
   isEditing.value = true
   form.value = {
     id: item.id,
-    // soporta varios shapes (según backend)
     poa_department_id:
       item.poa_department_id ??
       item.poaDepartment?.id ??
@@ -202,7 +226,7 @@ async function saveProduct() {
     }
 
     showModal.value = false
-    await productsStore.fetchProducts()
+    await productsStore.fetchProducts({ poa_department_id: selectedPoaDepartmentId.value || undefined })
   } catch (e) {
     const msg =
       e?.response?.data?.errors
@@ -224,8 +248,8 @@ function confirmDelete(item) {
       try {
         await productsStore.deleteProduct(item.id)
         toast.add({ severity: 'warn', summary: 'Eliminado', detail: 'Producto eliminado.', life: 2500 })
-        await productsStore.fetchProducts()
-      } catch (e) {
+        await productsStore.fetchProducts({ poa_department_id: selectedPoaDepartmentId.value || undefined })
+      } catch {
         toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudo eliminar.', life: 4000 })
       }
     },
@@ -233,44 +257,72 @@ function confirmDelete(item) {
 }
 
 /** ============================
- *  DataTable controls (Pinia)
+ *  LISTADO (cards)
  ============================ */
-function onPageChange(evt) {
-  productsStore.setPagingFromEvent(evt)
-  productsStore.fetchProducts().catch(() => {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar los productos.', life: 3000 })
+const localSearch = ref('')
+const loading = computed(() => productsStore.isLoading)
+
+const visibleProducts = computed(() => {
+  let list = productsStore.products || []
+
+  if (selectedPoaDepartmentId.value) {
+    list = list.filter(p => Number(p.poa_department_id ?? p.poaDepartment?.id ?? p.poa_department?.id) === Number(selectedPoaDepartmentId.value))
+  }
+
+  const s = localSearch.value.trim().toLowerCase()
+  if (s) {
+    list = list.filter(p =>
+      String(p.name ?? '').toLowerCase().includes(s) ||
+      String(p.description ?? '').toLowerCase().includes(s) ||
+      String(p.impact_description ?? '').toLowerCase().includes(s)
+    )
+  }
+  return list
+})
+
+function goToActivities(product) {
+  router.push({
+    path: '/activities',
+    query: { product_id: product.id },
   })
 }
 
-function doSearch() {
-  productsStore.resetPaging()
-  productsStore.fetchProducts().catch(() => {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar los productos.', life: 3000 })
-  })
-}
-
-function clearSearch() {
-  productsStore.search = ''
-  productsStore.resetPaging()
-  productsStore.fetchProducts().catch(() => {
-    toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar los productos.', life: 3000 })
-  })
+function goBackToPoa() {
+  router.push({ path: '/poa' })
 }
 
 /** ============================
- *  INIT
+ *  Search/Init
  ============================ */
+async function doSearch() {
+  // Si tu store ya soporta params: perfecto.
+  // Si no, no rompe: simplemente traerá todo y filtramos localmente.
+  await productsStore.fetchProducts({ poa_department_id: selectedPoaDepartmentId.value || undefined }).catch(() => {
+    toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar los productos.', life: 3000 })
+  })
+}
+
 onMounted(async () => {
   try {
-    await productsStore.fetchProducts()
+    // listado
+    await doSearch()
 
-    // dropdown de POA-Department (usa el método compatible con tus rutas actuales)
+    // dropdown de POA-Department
     await poaDeptStore.fetchAll()
 
+    // objetivos
     await fetchStrategicObjectives()
-  } catch (e) {
+
+    // search inicial
+    localSearch.value = productsStore.search || ''
+  } catch {
     toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudo inicializar Productos.', life: 4000 })
   }
+})
+
+watch(localSearch, (v) => {
+  // mantenemos compatibilidad con el store si lo usabas en otros lados
+  productsStore.search = v
 })
 </script>
 
@@ -278,9 +330,24 @@ onMounted(async () => {
   <div class="space-y-6">
     <Card class="bg-white shadow-sm border-0">
       <template #title>
-        <div class="flex items-center justify-between">
-          <h2 class="text-xl font-bold text-gray-900">Gestión de Productos</h2>
-          <Button label="Nuevo Producto" icon="pi pi-plus" class="p-button-primary" @click="openNewModal" />
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-bold text-gray-900">Productos</h2>
+            <div v-if="selectedPoaDepartmentLabel" class="text-sm text-gray-500 mt-1">
+              {{ selectedPoaDepartmentLabel }}
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <Button
+              v-if="selectedPoaDepartmentId"
+              icon="pi pi-arrow-left"
+              label="Volver"
+              class="p-button-text"
+              @click="goBackToPoa"
+            />
+            <Button label="Nuevo Producto" icon="pi pi-plus" class="p-button-primary" @click="openNewModal" />
+          </div>
         </div>
       </template>
 
@@ -289,86 +356,92 @@ onMounted(async () => {
           <template #start>
             <div class="flex items-center gap-2">
               <InputText
-                v-model="productsStore.search"
-                placeholder="Buscar por nombre..."
+                v-model="localSearch"
+                placeholder="Buscar por nombre o descripción..."
                 @keyup.enter="doSearch"
               />
               <Button icon="pi pi-search" label="Buscar" class="p-button-secondary" @click="doSearch" />
-              <Button icon="pi pi-times" label="Limpiar" class="p-button-text" @click="clearSearch" />
+              <Button
+                icon="pi pi-times"
+                label="Limpiar"
+                class="p-button-text"
+                @click="() => { localSearch = ''; doSearch() }"
+              />
             </div>
           </template>
         </Toolbar>
 
-        <div v-if="productsStore.isLoading" class="flex justify-center items-center py-8">
+        <div v-if="loading" class="flex justify-center items-center py-10">
           <ProgressSpinner />
         </div>
 
-        <DataTable
-          v-else
-          :value="productsStore.products"
-          responsiveLayout="scroll"
-          class="p-datatable-sm"
-          stripedRows
-          :paginator="true"
-          :rows="productsStore.rows"
-          :first="productsStore.first"
-          :totalRecords="productsStore.totalRecords"
-          lazy
-          @page="onPageChange"
-        >
-          <Column header="POA / Depto">
-            <template #body="{ data }">
-              <div class="text-sm">
-                <div class="font-medium">
-                  {{ data.poaDepartment?.poa?.year ?? data.poa_department?.poa_year ?? data.poa_year ?? '—' }}
+        <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <Card
+            v-for="p in visibleProducts"
+            :key="p.id"
+            class="border border-gray-200 rounded-2xl shadow-sm hover:shadow-md transition"
+          >
+            <template #title>
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-lg font-semibold truncate">{{ p.name }}</div>
+                  <div class="text-sm text-gray-500">
+                    {{ p.strategic_objective?.name ?? p.strategicObjective?.name ?? '—' }}
+                  </div>
                 </div>
-                <div class="text-xs text-gray-500">
-                  {{ data.poaDepartment?.department?.name ?? data.department?.name ?? data.poa_department?.department_name ?? '—' }}
+
+                <Tag :value="p.unit ?? '—'" severity="info" />
+              </div>
+            </template>
+
+            <template #content>
+              <div class="space-y-3 text-sm">
+                <div>
+                  <div class="text-gray-500 font-medium">Descripción</div>
+                  <div class="text-gray-800">{{ trunc(p.description, 110) }}</div>
+                </div>
+
+                <div>
+                  <div class="text-gray-500 font-medium">Impacto</div>
+                  <div class="text-gray-800">{{ trunc(p.impact_description, 110) }}</div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="p-3 rounded-xl bg-gray-50 border border-gray-100">
+                    <div class="text-xs text-gray-500">Meta</div>
+                    <div class="font-semibold">
+                      {{ Number(p.target_value ?? 0).toLocaleString('es-DO') }}<span v-if="p.unit === 'porcentual'">%</span>
+                    </div>
+                  </div>
+
+                  <div class="p-3 rounded-xl bg-gray-50 border border-gray-100">
+                    <div class="text-xs text-gray-500">Presupuesto</div>
+                    <div class="font-semibold">
+                      {{ Number(p.budget_allocated ?? 0).toLocaleString('es-DO') }}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-2 pt-1">
+                  <Button
+                    label="Ver actividades"
+                    icon="pi pi-list"
+                    class="p-button-sm"
+                    @click="goToActivities(p)"
+                  />
+                  <div class="flex items-center gap-1">
+                    <Button icon="pi pi-pencil" class="p-button-text p-button-sm" @click="openEditModal(p)" />
+                    <Button icon="pi pi-trash" class="p-button-text p-button-sm p-button-danger" @click="confirmDelete(p)" />
+                  </div>
                 </div>
               </div>
             </template>
-          </Column>
+          </Card>
 
-          <Column header="Objetivo Estratégico">
-            <template #body="{ data }">
-              {{ data.strategic_objective?.name ?? data.strategicObjective?.name ?? '—' }}
-            </template>
-          </Column>
-
-          <Column field="name" header="Producto" sortable />
-
-          <Column header="Descripción">
-            <template #body="{ data }">
-              {{ trunc(data.description, 70) }}
-            </template>
-          </Column>
-
-          <Column header="Impacto">
-            <template #body="{ data }">
-              {{ trunc(data.impact_description, 70) }}
-            </template>
-          </Column>
-
-          <Column field="unit" header="Unidad" sortable />
-          <Column field="target_value" header="Meta" sortable />
-          <Column field="budget_allocated" header="Presupuesto" sortable />
-
-          <Column header="Acciones" style="width: 140px">
-            <template #body="{ data }">
-              <div class="flex space-x-2">
-                <Button icon="pi pi-pencil" class="p-button-text p-button-sm" @click="openEditModal(data)" />
-                <Button icon="pi pi-trash" class="p-button-text p-button-sm p-button-danger" @click="confirmDelete(data)" />
-              </div>
-            </template>
-          </Column>
-
-          <template #empty>
-            <div class="text-center py-8">
-              <i class="pi pi-box text-4xl text-gray-300 mb-2"></i>
-              <p class="text-gray-500">No hay productos registrados.</p>
-            </div>
-          </template>
-        </DataTable>
+          <div v-if="!visibleProducts.length" class="text-gray-500 py-10">
+            No hay productos para mostrar.
+          </div>
+        </div>
       </template>
     </Card>
 

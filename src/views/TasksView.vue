@@ -1,12 +1,12 @@
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import apiClient from '../api/axios'
 import { useAuthStore } from '../stores/authStore'
-
 import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
 
-/* PrimeVue */
+/* PrimeVue components */
 import Button from 'primevue/button'
 import Card from 'primevue/card'
 import DataTable from 'primevue/datatable'
@@ -22,16 +22,13 @@ import InputNumber from 'primevue/inputnumber'
 import Tag from 'primevue/tag'
 import MultiSelect from 'primevue/multiselect'
 
-/* ===============================
-    GLOBALS
-=============================== */
+const route = useRoute()
+const router = useRouter()
 const toast = useToast()
 const confirm = useConfirm()
 const auth = useAuthStore()
 
-/* ===============================
-    STATE
-=============================== */
+/* State */
 const tasks = ref([])
 const activities = ref([])
 const departments = ref([])
@@ -39,80 +36,68 @@ const departments = ref([])
 const search = ref('')
 const isLoading = ref(false)
 
+const selectedActivityId = ref(route.query.activity_id ? Number(route.query.activity_id) : null)
+
+watch(() => route.query.activity_id, (newVal) => {
+  selectedActivityId.value = newVal ? Number(newVal) : null
+  fetchTasks()
+})
+
+const selectedActivityName = computed(() => {
+  return activities.value.find(a => a.id === selectedActivityId.value)?.name ?? null
+})
+
 const showModal = ref(false)
 const isEditing = ref(false)
 
-/* ===============================
-    FORM (UI)
-=============================== */
+/* Form */
 const form = ref({
   id: null,
-  activity_id: null,
+  activity_id: selectedActivityId.value,
   name: '',
-  area_responsable: auth.departmentName,
-
-  // UI
-  involucrado_tipo_ui: 'interno', // interno | externo | ambos
+  area_responsable: auth.departmentName || 'No definido',
+  involucrado_tipo_ui: 'interno',
   involucrados_departments: [],
   involucrados_externos: '',
-
   start_date: null,
   end_date: null,
   requires_budget: false,
-  budget_amount: null
+  budget_amount: null,
 })
 
-/* ===============================
-    HELPERS
-=============================== */
-const normalizeArray = (p) => {
-  if (Array.isArray(p)) return p
-  if (Array.isArray(p?.data)) return p.data
-  if (Array.isArray(p?.data?.data)) return p.data.data
-  return []
-}
-
-const toYMD = (v) => {
-  if (!v) return null
-  if (typeof v === 'string') return v
-  return v.toISOString().slice(0, 10)
-}
-
-const showInternal = computed(() =>
-  ['interno', 'ambos'].includes(form.value.involucrado_tipo_ui)
-)
-
-const showExternal = computed(() =>
-  ['externo', 'ambos'].includes(form.value.involucrado_tipo_ui)
-)
+/* Computed helpers */
+const showInternal = computed(() => ['interno', 'ambos'].includes(form.value.involucrado_tipo_ui))
+const showExternal = computed(() => ['externo', 'ambos'].includes(form.value.involucrado_tipo_ui))
 
 const allDepartmentsSelected = computed(() =>
-  form.value.involucrados_departments.length === departments.value.length
+  form.value.involucrados_departments.length === departments.value.length &&
+  departments.value.length > 0
 )
 
 const isFormValid = computed(() => {
-  if (!form.value.activity_id) return false
-  if (!form.value.name.trim()) return false
-  if (!form.value.start_date || !form.value.end_date) return false
+  const f = form.value
+  if (!f.activity_id) return false
+  if (!f.name?.trim()) return false
+  if (!f.start_date || !f.end_date) return false
 
-  if (showInternal.value && !form.value.involucrados_departments.length) return false
-  if (showExternal.value && !form.value.involucrados_externos.trim()) return false
+  if (showInternal.value && !f.involucrados_departments.length) return false
+  if (showExternal.value && !f.involucrados_externos?.trim()) return false
+  if (f.requires_budget && !f.budget_amount) return false
 
-  if (form.value.requires_budget && !form.value.budget_amount) return false
   return true
 })
 
-/* ===============================
-    LOADERS
-=============================== */
+/* Loaders */
 const fetchTasks = async () => {
   isLoading.value = true
   try {
-    const { data } = await apiClient.get('/admin/tasks', {
-      params: { search: search.value || undefined }
-    })
-    tasks.value = normalizeArray(data)
-  } catch {
+    const params = {
+      search: search.value || undefined,
+      activity_id: selectedActivityId.value || undefined,
+    }
+    const { data } = await apiClient.get('/admin/tasks', { params })
+    tasks.value = Array.isArray(data) ? data : (data?.data ?? [])
+  } catch (err) {
     toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar las tareas' })
   } finally {
     isLoading.value = false
@@ -120,61 +105,57 @@ const fetchTasks = async () => {
 }
 
 const fetchActivities = async () => {
-  const { data } = await apiClient.get('/admin/activities')
-  activities.value = normalizeArray(data)
+  try {
+    const { data } = await apiClient.get('/admin/activities')
+    activities.value = Array.isArray(data) ? data : (data?.data ?? [])
+  } catch {}
 }
 
 const fetchDepartments = async () => {
-  const { data } = await apiClient.get('/admin/departments')
-  departments.value = normalizeArray(data)
+  try {
+    const { data } = await apiClient.get('/admin/departments')
+    departments.value = Array.isArray(data) ? data : (data?.data ?? [])
+  } catch {}
 }
 
-/* ===============================
-    BUILD PAYLOAD (CRÍTICO)
-    Backend espera:
-      type: internal | external | both
-      involucrados: string
-=============================== */
-function buildPayload () {
+/* Payload builder */
+function buildPayload() {
   const internos = form.value.involucrados_departments
     .map(id => departments.value.find(d => d.id === id)?.name)
     .filter(Boolean)
 
-  const externos = form.value.involucrados_externos.trim()
+  const externos = form.value.involucrados_externos?.trim() || ''
 
-  let type = null
-  let involucrados = null
+  let type = 'internal'
+  let involucrados = internos.join(', ')
 
-  if (form.value.involucrado_tipo_ui === 'interno') {
-    type = 'internal'
-    involucrados = internos.join(', ')
-  } else if (form.value.involucrado_tipo_ui === 'externo') {
+  if (form.value.involucrado_tipo_ui === 'externo') {
     type = 'external'
     involucrados = externos
-  } else {
+  } else if (form.value.involucrado_tipo_ui === 'ambos') {
     type = 'both'
-    involucrados = `Internos: ${internos.join(', ')} | Externos: ${externos}`
+    involucrados = internos.length > 0 && externos
+      ? `Internos: ${internos.join(', ')} | Externos: ${externos}`
+      : (internos.length > 0 ? internos.join(', ') : externos)
   }
 
   return {
     activity_id: form.value.activity_id,
     name: form.value.name.trim(),
-    area_responsable: form.value.area_responsable,
-    involucrados,
+    area_responsable: form.value.area_responsable?.trim() || null,
+    involucrados: involucrados || null,
     type,
-    start_date: toYMD(form.value.start_date),
-    end_date: toYMD(form.value.end_date),
+    start_date: form.value.start_date ? new Date(form.value.start_date).toISOString().split('T')[0] : null,
+    end_date: form.value.end_date ? new Date(form.value.end_date).toISOString().split('T')[0] : null,
     requires_budget: form.value.requires_budget,
-    budget_amount: form.value.requires_budget ? form.value.budget_amount : null
+    budget_amount: form.value.requires_budget ? Number(form.value.budget_amount) : null,
   }
 }
 
-/* ===============================
-    CRUD
-=============================== */
+/* CRUD */
 const saveTask = async () => {
   if (!isFormValid.value) {
-    toast.add({ severity: 'warn', summary: 'Validación', detail: 'Complete todos los campos obligatorios' })
+    toast.add({ severity: 'warn', summary: 'Validación', detail: 'Complete los campos obligatorios' })
     return
   }
 
@@ -184,10 +165,10 @@ const saveTask = async () => {
     isLoading.value = true
     if (isEditing.value) {
       await apiClient.put(`/admin/tasks/${form.value.id}`, payload)
-      toast.add({ severity: 'success', summary: 'Actualizado', detail: 'Tarea actualizada' })
+      toast.add({ severity: 'success', summary: 'Éxito', detail: 'Tarea actualizada' })
     } else {
       await apiClient.post('/admin/tasks', payload)
-      toast.add({ severity: 'success', summary: 'Guardado', detail: 'Tarea creada' })
+      toast.add({ severity: 'success', summary: 'Éxito', detail: 'Tarea creada' })
     }
     showModal.value = false
     await fetchTasks()
@@ -195,7 +176,7 @@ const saveTask = async () => {
     toast.add({
       severity: 'error',
       summary: 'Error',
-      detail: err.response?.data?.message || 'Error interno del servidor'
+      detail: err.response?.data?.message || 'No se pudo guardar la tarea',
     })
   } finally {
     isLoading.value = false
@@ -204,159 +185,230 @@ const saveTask = async () => {
 
 const deleteTask = (task) => {
   confirm.require({
-    message: `¿Eliminar la tarea "${task.name}"?`,
-    header: 'Confirmación',
+    message: `¿Realmente desea eliminar la tarea "<strong>${task.name}</strong>"?`,
+    header: 'Confirmar eliminación',
     icon: 'pi pi-exclamation-triangle',
     acceptClass: 'p-button-danger',
     accept: async () => {
-      await apiClient.delete(`/admin/tasks/${task.id}`)
-      fetchTasks()
-    }
+      try {
+        await apiClient.delete(`/admin/tasks/${task.id}`)
+        toast.add({ severity: 'success', summary: 'Eliminado', detail: 'Tarea eliminada' })
+        fetchTasks()
+      } catch {
+        toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudo eliminar' })
+      }
+    },
   })
 }
 
-/* ===============================
-    UI ACTIONS
-=============================== */
+/* UI actions */
 const toggleAllDepartments = () => {
-  form.value.involucrados_departments =
-    allDepartmentsSelected.value ? [] : departments.value.map(d => d.id)
+  form.value.involucrados_departments = allDepartmentsSelected.value
+    ? []
+    : departments.value.map(d => d.id)
 }
 
 const openNewModal = () => {
   isEditing.value = false
   form.value = {
     id: null,
-    activity_id: null,
+    activity_id: selectedActivityId.value,
     name: '',
-    area_responsable: auth.departmentName,
+    area_responsable: auth.departmentName || 'No definido',
     involucrado_tipo_ui: 'interno',
     involucrados_departments: [],
     involucrados_externos: '',
     start_date: null,
     end_date: null,
     requires_budget: false,
-    budget_amount: null
+    budget_amount: null,
   }
   showModal.value = true
 }
 
-const openEditModal = (t) => {
+const openEditModal = (task) => {
   isEditing.value = true
 
-  let involucrado_tipo_ui = 'interno'
-  if (t.type === 'external') involucrado_tipo_ui = 'externo'
-  if (t.type === 'both') involucrado_tipo_ui = 'ambos'
+  let tipoUi = 'interno'
+  if (task.type === 'external') tipoUi = 'externo'
+  if (task.type === 'both') tipoUi = 'ambos'
 
+  // Nota: para edición, los departamentos internos no se precargan automáticamente
+  // Si quieres precargarlos, necesitarías lógica inversa (parsear involucrados)
   form.value = {
-    id: t.id,
-    activity_id: t.activity_id,
-    name: t.name,
-    area_responsable: t.area_responsable,
-    involucrado_tipo_ui,
-    involucrados_departments: [],
-    involucrados_externos: t.involucrados || '',
-    start_date: t.start_date,
-    end_date: t.end_date,
-    requires_budget: t.requires_budget,
-    budget_amount: t.budget_amount
+    id: task.id,
+    activity_id: task.activity_id,
+    name: task.name || '',
+    area_responsable: task.area_responsable || '',
+    involucrado_tipo_ui: tipoUi,
+    involucrados_departments: [], // ← Podrías intentar parsear si lo necesitas
+    involucrados_externos: task.involucrados || '',
+    start_date: task.start_date ? new Date(task.start_date) : null,
+    end_date: task.end_date ? new Date(task.end_date) : null,
+    requires_budget: !!task.requires_budget,
+    budget_amount: task.budget_amount || null,
   }
-
   showModal.value = true
 }
 
-watch(showModal, (v) => {
-  if (!v) {
-    form.value.involucrados_departments = []
-    form.value.involucrados_externos = ''
-  }
-})
+const goToProgress = (task) => {
+  // Ajusta según tu estructura de rutas real
+  // Ejemplo: necesitas pasar toda la jerarquía
+  router.push({
+    name: 'TaskProgress',  // nombre de ruta que definimos antes
+    params: {
+      // Si tienes estos valores en el contexto (puedes pasarlos por query o store)
+      // poaId: ..., poaDepartmentId: ..., productId: ..., activityId: task.activity_id,
+      taskId: task.id,
+    },
+    query: {
+      activity_id: task.activity_id,
+      // Agrega más si los tienes disponibles (year, poa_id, etc.)
+    }
+  })
+}
 
-onMounted(() => {
-  fetchActivities()
-  fetchDepartments()
-  fetchTasks()
+function goBackToActivities() {
+  router.push({ path: '/activities' }) // o la ruta correcta
+}
+
+onMounted(async () => {
+  await Promise.all([
+    fetchActivities(),
+    fetchDepartments(),
+  ])
+  await fetchTasks()
 })
 </script>
 
 <template>
-  <div class="space-y-6">
-
-    <Card>
+  <div class="space-y-6 p-4">
+    <Card class="shadow-sm border-0">
       <template #title>
-        <h2 class="text-xl font-bold">Tareas</h2>
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-gray-800">Tareas</h2>
+            <p v-if="selectedActivityName" class="text-gray-600 mt-1">
+              Actividad seleccionada: <strong>{{ selectedActivityName }}</strong>
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <Button v-if="route.query.activity_id" icon="pi pi-arrow-left" label="Volver" text @click="goBackToActivities" />
+            <Button icon="pi pi-plus" label="Nueva Tarea" severity="success" @click="openNewModal" />
+          </div>
+        </div>
       </template>
 
       <template #content>
-
-        <!-- TOOLBAR -->
-        <Toolbar class="mb-4">
+        <Toolbar class="mb-4 bg-gray-50 rounded-lg">
           <template #start>
-            <div class="flex gap-2">
-              <InputText v-model="search" placeholder="Buscar tarea..." @keyup.enter="fetchTasks" />
-              <Button icon="pi pi-search" label="Buscar" @click="fetchTasks" />
+            <div class="flex flex-wrap gap-2 items-center">
+              <InputText v-model="search" placeholder="Buscar por nombre..." class="w-64" @keyup.enter="fetchTasks" />
+              <Button icon="pi pi-search" severity="secondary" @click="fetchTasks" />
+              <Button icon="pi pi-times" label="Limpiar" text @click="() => { search = ''; fetchTasks() }" />
             </div>
           </template>
+
           <template #end>
-            <Button icon="pi pi-plus" label="Nueva Tarea" @click="openNewModal" />
+            <Dropdown
+              v-model="selectedActivityId"
+              :options="activities"
+              optionLabel="name"
+              optionValue="id"
+              placeholder="Filtrar por actividad"
+              class="w-72"
+              filter
+              showClear
+              @change="fetchTasks"
+            />
           </template>
         </Toolbar>
 
-        <ProgressSpinner v-if="isLoading" />
+        <div v-if="isLoading" class="flex justify-center items-center py-12">
+          <ProgressSpinner />
+        </div>
 
-        <DataTable v-else :value="tasks" stripedRows responsiveLayout="scroll">
-          <Column field="activity.name" header="Actividad" />
-          <Column field="name" header="Tarea" />
-          <Column field="area_responsable" header="Área Responsable" />
-
+        <DataTable
+          v-else
+          :value="tasks"
+          :paginator="tasks.length > 10"
+          :rows="10"
+          responsiveLayout="scroll"
+          stripedRows
+          class="p-datatable-sm"
+        >
+          <Column field="name" header="Tarea" sortable />
+          <Column field="area_responsable" header="Área Responsable" sortable />
           <Column header="Tipo">
             <template #body="{ data }">
-              <Tag :severity="data.type === 'internal' ? 'info' : (data.type === 'external' ? 'warning' : 'success')">
-                {{ data.type === 'internal' ? 'Interno' : (data.type === 'external' ? 'Externo' : 'Ambos') }}
+              <Tag :severity="data.type === 'internal' ? 'info' : data.type === 'external' ? 'warning' : 'success'">
+                {{ data.type === 'internal' ? 'Interno' : data.type === 'external' ? 'Externo' : 'Ambos' }}
               </Tag>
             </template>
           </Column>
-
           <Column header="Involucrados">
             <template #body="{ data }">
-              <span class="text-sm">{{ data.involucrados || '-' }}</span>
+              <span class="text-sm">{{ data.involucrados || '—' }}</span>
             </template>
           </Column>
-
-          <Column field="start_date" header="Fecha Inicio" />
-          <Column field="end_date" header="Fecha Final" />
-
+          <Column field="start_date" header="Inicio" sortable />
+          <Column field="end_date" header="Fin" sortable />
           <Column header="Presupuesto">
             <template #body="{ data }">
               <Tag :severity="data.requires_budget ? 'success' : 'secondary'">
-                {{ data.requires_budget ? 'Sí' : 'No' }}
+                {{ data.requires_budget ? `$${Number(data.budget_amount || 0).toLocaleString('es-DO')}` : 'No' }}
               </Tag>
             </template>
           </Column>
-
-          <Column header="Acciones">
+          <Column header="Acciones" style="width: 220px">
             <template #body="{ data }">
-              <Button icon="pi pi-pencil" text @click="openEditModal(data)" />
-              <Button icon="pi pi-trash" text severity="danger" @click="deleteTask(data)" />
+              <div class="flex flex-wrap gap-2">
+                <Button icon="pi pi-pencil" text rounded @click="openEditModal(data)" />
+                <Button icon="pi pi-trash" text rounded severity="danger" @click="deleteTask(data)" />
+                <Button
+                  icon="pi pi-chart-line"
+                  label="Avances"
+                  text
+                  severity="info"
+                  @click="goToProgress(data)"
+                />
+              </div>
             </template>
           </Column>
+          <template #empty>
+            <div class="text-center py-10 text-gray-500 italic">
+              No hay tareas registradas para esta actividad.
+            </div>
+          </template>
         </DataTable>
-
       </template>
     </Card>
 
-    <!-- MODAL -->
-    <Dialog v-model:visible="showModal" :header="isEditing ? 'Editar Tarea' : 'Nueva Tarea'" modal class="w-full max-w-2xl">
-      <div class="space-y-4">
-
-        <div>
-          <label class="block text-sm font-medium mb-1">Actividad</label>
-          <Dropdown v-model="form.activity_id" :options="activities" optionLabel="name" optionValue="id" class="w-full" />
+    <!-- Modal Nueva/Editar Tarea -->
+    <Dialog
+      v-model:visible="showModal"
+      :header="isEditing ? 'Editar Tarea' : 'Crear Nueva Tarea'"
+      :modal="true"
+      :style="{ width: 'min(90vw, 720px)' }"
+    >
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 py-2">
+        <div class="col-span-2">
+          <label class="block text-sm font-medium mb-1">Actividad <span class="text-red-500">*</span></label>
+          <Dropdown
+            v-model="form.activity_id"
+            :options="activities"
+            optionLabel="name"
+            optionValue="id"
+            placeholder="Seleccione actividad"
+            class="w-full"
+            filter
+            :invalid="!form.activity_id && showModal"
+          />
         </div>
 
-        <div>
-          <label class="block text-sm font-medium mb-1">Tarea</label>
-          <InputText v-model="form.name" class="w-full" />
+        <div class="col-span-2">
+          <label class="block text-sm font-medium mb-1">Nombre de la tarea <span class="text-red-500">*</span></label>
+          <InputText v-model="form.name" class="w-full" :invalid="!form.name?.trim() && showModal" />
         </div>
 
         <div>
@@ -365,13 +417,13 @@ onMounted(() => {
         </div>
 
         <div>
-          <label class="block text-sm font-medium mb-1">Involucrados</label>
+          <label class="block text-sm font-medium mb-1">Tipo de involucrados</label>
           <Dropdown
             v-model="form.involucrado_tipo_ui"
             :options="[
-              { label: 'Interno', value: 'interno' },
-              { label: 'Externo', value: 'externo' },
-              { label: 'Interno + Externo', value: 'ambos' }
+              { label: 'Solo interno', value: 'interno' },
+              { label: 'Solo externo', value: 'externo' },
+              { label: 'Interno y externo', value: 'ambos' }
             ]"
             optionLabel="label"
             optionValue="value"
@@ -379,51 +431,89 @@ onMounted(() => {
           />
         </div>
 
-        <div v-if="showInternal">
-          <label class="block text-sm font-medium mb-1">Departamentos Internos</label>
-          <Button text size="small" label="Seleccionar todos" @click="toggleAllDepartments" />
+        <div v-if="showInternal" class="col-span-2">
+          <label class="block text-sm font-medium mb-1">Departamentos internos</label>
+          <div class="flex items-center gap-3 mb-2">
+            <Button
+              :label="allDepartmentsSelected ? 'Deseleccionar todos' : 'Seleccionar todos'"
+              text
+              size="small"
+              @click="toggleAllDepartments"
+            />
+          </div>
           <MultiSelect
             v-model="form.involucrados_departments"
             :options="departments"
             optionLabel="name"
             optionValue="id"
             display="chip"
+            placeholder="Seleccione departamentos"
             class="w-full"
+            filter
+            :invalid="showInternal && !form.involucrados_departments.length && showModal"
           />
         </div>
 
-        <div v-if="showExternal">
-          <label class="block text-sm font-medium mb-1">Departamento(s) Externo(s)</label>
-          <InputText v-model="form.involucrados_externos" class="w-full" />
+        <div v-if="showExternal" class="col-span-2">
+          <label class="block text-sm font-medium mb-1">Entidad(es) externa(s)</label>
+          <InputText
+            v-model="form.involucrados_externos"
+            placeholder="Ej: Consultora XYZ, Proveedor ABC"
+            class="w-full"
+            :invalid="showExternal && !form.involucrados_externos?.trim() && showModal"
+          />
         </div>
 
         <div>
-          <label class="block text-sm font-medium mb-1">Fecha Inicio</label>
-          <Calendar v-model="form.start_date" dateFormat="yy-mm-dd" class="w-full" />
+          <label class="block text-sm font-medium mb-1">Fecha de inicio <span class="text-red-500">*</span></label>
+          <Calendar
+            v-model="form.start_date"
+            dateFormat="yy-mm-dd"
+            class="w-full"
+            :invalid="!form.start_date && showModal"
+          />
         </div>
 
         <div>
-          <label class="block text-sm font-medium mb-1">Fecha Final</label>
-          <Calendar v-model="form.end_date" dateFormat="yy-mm-dd" class="w-full" />
+          <label class="block text-sm font-medium mb-1">Fecha de fin <span class="text-red-500">*</span></label>
+          <Calendar
+            v-model="form.end_date"
+            dateFormat="yy-mm-dd"
+            class="w-full"
+            :invalid="!form.end_date && showModal"
+          />
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="col-span-2 flex items-center gap-3">
           <InputSwitch v-model="form.requires_budget" />
-          <span>¿Necesita presupuesto?</span>
+          <label>Requiere asignación presupuestaria</label>
         </div>
 
-        <div v-if="form.requires_budget">
-          <label class="block text-sm font-medium mb-1">Monto</label>
-          <InputNumber v-model="form.budget_amount" mode="currency" currency="DOP" locale="es-DO" class="w-full" />
+        <div v-if="form.requires_budget" class="col-span-2">
+          <label class="block text-sm font-medium mb-1">Monto presupuestado (DOP)</label>
+          <InputNumber
+            v-model="form.budget_amount"
+            mode="currency"
+            currency="DOP"
+            locale="es-DO"
+            :min="0"
+            class="w-full"
+            :invalid="form.requires_budget && !form.budget_amount && showModal"
+          />
         </div>
-
       </div>
 
       <template #footer>
-        <Button label="Cancelar" text @click="showModal = false" />
-        <Button label="Guardar" :disabled="!isFormValid" @click="saveTask" />
+        <div class="flex justify-end gap-3">
+          <Button label="Cancelar" text @click="showModal = false" />
+          <Button
+            label="Guardar"
+            :disabled="!isFormValid || isLoading"
+            :loading="isLoading"
+            @click="saveTask"
+          />
+        </div>
       </template>
     </Dialog>
-
   </div>
 </template>

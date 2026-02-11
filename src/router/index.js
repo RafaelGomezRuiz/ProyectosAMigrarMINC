@@ -6,7 +6,9 @@ import DashboardView from '../views/DashboardView.vue'
 import LoginView from '../views/LoginView.vue'
 
 export const routes = [
-  // --- Autenticación ---
+  // ────────────────────────────────────────────────
+  // AUTENTICACIÓN
+  // ────────────────────────────────────────────────
   {
     path: '/login',
     name: 'Login',
@@ -14,7 +16,9 @@ export const routes = [
     meta: { requiresAuth: false },
   },
 
-  // --- Dashboard / Monitoreo ---
+  // ────────────────────────────────────────────────
+  // DASHBOARD / INICIO
+  // ────────────────────────────────────────────────
   {
     path: '/',
     name: 'Dashboard',
@@ -28,11 +32,11 @@ export const routes = [
     },
   },
 
-  // =========================
-  // DEFINICIONES (solo “ver todo”)
-  // =========================
+  // ────────────────────────────────────────────────
+  // DEFINICIONES (solo “ver todo” en algunos casos)
+  // ────────────────────────────────────────────────
   {
-    path: '/Departamentos',
+    path: '/departamentos',
     name: 'Departamentos',
     component: () => import('../views/DepartmentPOAView.vue'),
     meta: {
@@ -45,7 +49,7 @@ export const routes = [
     },
   },
   {
-    path: '/StrategicAxis',
+    path: '/ejes-estrategicos',
     name: 'StrategicAxis',
     component: () => import('../views/StrategicAxis.vue'),
     meta: {
@@ -58,7 +62,7 @@ export const routes = [
     },
   },
   {
-    path: '/StrategicObjectives',
+    path: '/objetivos-estrategicos',
     name: 'StrategicObjectives',
     component: () => import('../views/StrategicObjectives.vue'),
     meta: {
@@ -84,11 +88,11 @@ export const routes = [
     },
   },
 
-  // =========================
-  // PLANIFICACIÓN (productos, actividades, tareas)
-  // =========================
+  // ────────────────────────────────────────────────
+  // PLANIFICACIÓN (POA, Productos, Actividades, Tareas)
+  // ────────────────────────────────────────────────
   {
-    path: '/POA',
+    path: '/poa',
     name: 'POA',
     component: () => import('../views/POA.vue'),
     meta: {
@@ -99,21 +103,8 @@ export const routes = [
       section: 'Planificacion',
     },
   },
-  
   {
-    path: '/TasksView',
-    name: 'TasksView',
-    component: () => import('../views/TasksView.vue'),
-    meta: {
-      label: 'Tareas',
-      icon: 'pi pi-list-check',
-      description: 'Definición y administración de tareas',
-      requiresAuth: true,
-      section: 'Planificacion',
-    },
-  },
-  {
-    path: '/Products',
+    path: '/products',
     name: 'Products',
     component: () => import('../views/Products.vue'),
     meta: {
@@ -124,9 +115,8 @@ export const routes = [
       section: 'Planificacion',
     },
   },
-   
   {
-    path: '/Activities',
+    path: '/activities',
     name: 'Activities',
     component: () => import('../views/Activities.vue'),
     meta: {
@@ -137,12 +127,24 @@ export const routes = [
       section: 'Planificacion',
     },
   },
-
-  // =========================
-  // EJECUCIÓN (evidencias y progresos)
-  // =========================
   {
-    path: '/Evidence',
+    path: '/tasks',
+    name: 'Tasks',
+    component: () => import('../views/TasksView.vue'),
+    meta: {
+      label: 'Tareas',
+      icon: 'pi pi-list-check',
+      description: 'Definición y administración de tareas',
+      requiresAuth: true,
+      section: 'Planificacion',
+    },
+  },
+
+  // ────────────────────────────────────────────────
+  // EJECUCIÓN / MONITOREO DE AVANCES
+  // ────────────────────────────────────────────────
+  {
+    path: '/evidence',
     name: 'Evidence',
     component: () => import('../views/Evidence.vue'),
     meta: {
@@ -154,7 +156,7 @@ export const routes = [
     },
   },
   {
-    path: '/Progress',
+    path: '/progress',
     name: 'Progress',
     component: () => import('../views/Progress.vue'),
     meta: {
@@ -166,11 +168,27 @@ export const routes = [
     },
   },
 
-  // =========================
-  // MONITOREO (avances/indicadores)
-  // =========================
+  // ────────────────────────────────────────────────
+  // VISTA DE PROGRESOS POR TAREA (la que faltaba)
+  // ────────────────────────────────────────────────
   {
-    path: '/Indicators',
+    path: '/activities/:activity_id/tasks/:taskId/progress',
+    name: 'TaskProgress',
+    component: () => import('../views/TaskProgressView.vue'),
+    props: true,  // pasa todos los params como props al componente
+    meta: {
+      label: 'Progresos de Tarea',
+      requiresAuth: true,
+      section: 'Ejecucion', // o puedes ocultarlo del menú
+      hideInMenu: true,     // opcional: no mostrar en sidebar
+    },
+  },
+
+  // ────────────────────────────────────────────────
+  // MONITOREO / INDICADORES
+  // ────────────────────────────────────────────────
+  {
+    path: '/indicators',
     name: 'Indicators',
     component: () => import('../views/Indicators.vue'),
     meta: {
@@ -180,6 +198,14 @@ export const routes = [
       requiresAuth: true,
       section: 'Monitoreo',
     },
+  },
+
+  // Ruta catch-all (404) - opcional pero útil
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'NotFound',
+    component: () => import('../views/NotFound.vue'), // crea este componente si no existe
+    meta: { requiresAuth: false },
   },
 ]
 
@@ -191,7 +217,7 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
   const auth = useAuthStore()
 
-  const requiresAuth = to.meta.requiresAuth === true
+  const requiresAuth = to.meta.requiresAuth !== false // por defecto true
 
   if (requiresAuth && !auth.isAuthenticated) {
     return next({ name: 'Login', query: { redirect: to.fullPath } })
@@ -201,17 +227,17 @@ router.beforeEach((to, from, next) => {
     return next({ name: 'Dashboard' })
   }
 
-  // ✅ solo “ver todo” para definiciones marcadas
+  // Solo “ver todo” para definiciones marcadas
   if (to.meta.requiresGeneralView === true && !auth.canViewGeneralPoa) {
     return next({ name: 'Dashboard' })
   }
 
-  // ✅ solo titular para usuarios
+  // Solo titular para usuarios
   if (to.meta.requiresHead === true && !auth.canAddUsers) {
     return next({ name: 'Dashboard' })
   }
 
-  return next()
+  next()
 })
 
 export default router

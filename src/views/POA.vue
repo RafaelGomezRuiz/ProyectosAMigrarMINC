@@ -1,8 +1,10 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
 
+import apiClient from '../api/axios'
 import { usePoasStore } from '../stores/poasStore'
 import { usePoaDepartmentsStore } from '../stores/poaDepartmentsStore'
 import { useDepartmentsStore } from '../stores/departmentsStore'
@@ -20,6 +22,7 @@ import Toolbar from 'primevue/toolbar'
 import InputNumber from 'primevue/inputnumber'
 import Tag from 'primevue/tag'
 
+const router = useRouter()
 const toast = useToast()
 const confirm = useConfirm()
 
@@ -27,6 +30,55 @@ const poasStore = usePoasStore()
 const poaDeptStore = usePoaDepartmentsStore()
 const deptStore = useDepartmentsStore()
 const authStore = useAuthStore()
+
+/* =========================================================
+  MODO “MI POA” (cuando can_view_general_poa = false)
+  - El usuario ve solo los POA-Departamentos de SU departamento
+  - Desde aquí navega a Productos -> Actividades -> Tareas
+========================================================= */
+const myPoaDepartments = ref([])
+const myLoading = ref(false)
+
+function normalizeArray(payload) {
+  if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload?.data)) return payload.data
+  if (Array.isArray(payload?.data?.data)) return payload.data.data
+  return []
+}
+
+const isRestricted = computed(() => authStore.canViewGeneralPoa === false)
+
+async function fetchMyPoaDepartments() {
+  myLoading.value = true
+  try {
+    // ✅ La idea es que el backend use el JWT para filtrar.
+    // Si tu controller soporta params, deja ambos (no estorban):
+    const params = {
+      scope: 'mine',
+      department_id: authStore.user?.department_id || undefined,
+    }
+
+    const { data } = await apiClient.get('/admin/poa-departments', { params })
+    myPoaDepartments.value = normalizeArray(data)
+  } catch (e) {
+    toast.add({
+      severity: 'error',
+      summary: 'Error',
+      detail: 'No se pudo cargar el POA de tu departamento.',
+      life: 4000,
+    })
+  } finally {
+    myLoading.value = false
+  }
+}
+
+function goToProducts(poaDept) {
+  // Rutas asumidas por el menú: /products, /activities, /tasks
+  router.push({
+    path: '/products',
+    query: { poa_department_id: poaDept.id },
+  })
+}
 
 /* ============================
    Modal POA (crear/editar)
@@ -230,7 +282,6 @@ async function savePoaDept() {
     }
 
     if (payload.status === 'planificado') {
-      // Si está editando, verifica permiso por fila; si creando, se asume el depto dueño o admin
       if (!authStore.isAdmin && authStore.user?.department_id !== payload.department_id) {
         toast.add({ severity: 'warn', summary: 'No permitido', detail: 'Solo tu departamento puede planificar.', life: 3500 })
         return
@@ -241,7 +292,6 @@ async function savePoaDept() {
       await poaDeptStore.updatePoaDepartment(deptForm.value.id, payload)
       toast.add({ severity: 'success', summary: 'Actualizado', detail: 'POA-Departamento actualizado.', life: 2500 })
     } else {
-      // por defecto pendiente si no mandas status; pero lo estamos mandando explícito
       await poaDeptStore.createForPoa(currentPoa.value.id, payload)
       toast.add({ severity: 'success', summary: 'Creado', detail: 'POA-Departamento creado.', life: 2500 })
     }
@@ -305,6 +355,11 @@ function clearSearch() {
 ============================ */
 onMounted(async () => {
   try {
+    if (isRestricted.value) {
+      await fetchMyPoaDepartments()
+      return
+    }
+
     await poasStore.fetchPOAs()
     // departamentos se cargan solo cuando abres el modal de gestión
   } catch {
@@ -315,7 +370,83 @@ onMounted(async () => {
 
 <template>
   <div class="space-y-6">
-    <Card class="bg-white shadow-sm border-0">
+
+    <!-- =======================
+      MODO MI POA
+    ======================== -->
+    <Card v-if="isRestricted" class="bg-white shadow-sm border-0">
+      <template #title>
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-bold text-gray-900">Mi POA</h2>
+            <p class="text-sm text-gray-500">
+              Estás viendo el POA correspondiente a tu departamento.
+            </p>
+          </div>
+        </div>
+      </template>
+
+      <template #content>
+        <div v-if="myLoading" class="flex justify-center py-10">
+          <ProgressSpinner />
+        </div>
+
+        <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <Card
+            v-for="pd in myPoaDepartments"
+            :key="pd.id"
+            class="border border-gray-200 rounded-2xl shadow-sm hover:shadow-md transition cursor-pointer"
+            @click="goToProducts(pd)"
+          >
+            <template #title>
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <div class="text-lg font-semibold">
+                    POA {{ pd.poa?.year ?? pd.poa_year ?? '—' }}
+                  </div>
+                  <div class="text-sm text-gray-500">
+                    {{ pd.department?.name ?? pd.department_name ?? 'Departamento' }}
+                    <span v-if="pd.version"> · v{{ pd.version }}</span>
+                  </div>
+                </div>
+                <Tag :value="pd.status ?? 'pendiente'" :severity="statusSeverity(pd.status)" />
+              </div>
+            </template>
+
+            <template #content>
+              <div class="space-y-2 text-sm">
+                <div class="flex items-center justify-between">
+                  <span class="text-gray-500">Presupuesto estimado</span>
+                  <span class="font-medium">{{ Number(pd.estimated_budget ?? 0).toLocaleString('es-DO') }}</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-gray-500">Presupuesto aprobado</span>
+                  <span class="font-medium">{{ Number(pd.approved_budget ?? 0).toLocaleString('es-DO') }}</span>
+                </div>
+
+                <div class="pt-2">
+                  <Button
+                    label="Ver productos"
+                    icon="pi pi-arrow-right"
+                    class="p-button-sm w-full"
+                    @click.stop="goToProducts(pd)"
+                  />
+                </div>
+              </div>
+            </template>
+          </Card>
+
+          <div v-if="!myPoaDepartments.length" class="text-gray-500 py-10">
+            No hay POA asignado a tu departamento.
+          </div>
+        </div>
+      </template>
+    </Card>
+
+    <!-- =======================
+      MODO GENERAL (PyD / admin)
+    ======================== -->
+    <Card v-else class="bg-white shadow-sm border-0">
       <template #title>
         <div class="flex items-center justify-between">
           <h2 class="text-xl font-bold text-gray-900">POA - Plan Operativo Anual</h2>
