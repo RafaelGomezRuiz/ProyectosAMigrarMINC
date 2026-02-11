@@ -43,6 +43,75 @@ class PoaDepartmentController extends Controller
         return response()->json($q->get());
     }
 
+    public function list(Request $request)
+    {
+        $user = $request->user();
+
+        $q = POADepartment::query()
+            ->with(['department:id,name,code', 'poa:id,year,status'])
+            ->orderByDesc('id');
+
+        // ✅ Si no puede ver general -> solo su departamento
+        if (!(bool)($user->can_view_general_poa ?? false)) {
+            if (!$user->department_id) {
+                return response()->json([]);
+            }
+            $q->where('department_id', $user->department_id);
+        }
+
+        // filtros opcionales
+        if ($request->filled('poa_id')) {
+            $q->where('poa_id', $request->poa_id);
+        }
+
+        if ($request->filled('department_id')) {
+            $q->where('department_id', $request->department_id);
+        }
+
+        if ($request->filled('year')) {
+            $year = (int) $request->year;
+            $q->whereHas('poa', fn($qq) => $qq->where('year', $year));
+        }
+
+        return response()->json($q->get());
+    }
+    public function myPoaDepartment(Request $request)
+    {
+        $user = $request->user();
+
+        if (!$user?->department_id) {
+            return response()->json([
+                'message' => 'El usuario no tiene department_id asignado.'
+            ], 422);
+        }
+
+        // ✅ Si puede ver general, puedes devolver null o el “último” también (tu decides)
+        // Aquí devolvemos igual el del depto, pero sin bloquear.
+        $year = $request->integer('year'); // opcional
+
+        $q = POADepartment::query()
+            ->with(['department:id,name,code', 'poa:id,year,status'])
+            ->where('department_id', $user->department_id);
+
+        if ($year) {
+            $q->whereHas('poa', fn ($qq) => $qq->where('year', $year));
+        }
+
+        // ✅ “último” por año/version (ajusta si manejas versiones distinto)
+        $poaDept = $q->whereHas('poa', fn ($qq) => $qq->orderBy('year', 'desc'))
+            ->orderByDesc('id')
+            ->first();
+
+        if (!$poaDept) {
+            return response()->json([
+                'message' => 'No existe POA asignado para este departamento.'
+            ], 404);
+        }
+
+        // ✅ Si can_view_general_poa=false, este endpoint es el principal
+        return response()->json($poaDept);
+    }
+
 
     /** POST /api/admin/poas/{poa}/departments */
     public function store(Request $request, POA $poa)

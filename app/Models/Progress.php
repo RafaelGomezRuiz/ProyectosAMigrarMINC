@@ -4,49 +4,68 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Progress extends Model
 {
     use HasFactory;
 
-    /**
-     * Nombre de la tabla.
-     */
     protected $table = 'progresses';
 
-    /**
-     * Campos asignables.
-     */
     protected $fillable = [
-        'activity_id',
+        'task_id',                      // ← Nuevo: ligado a Task
         'reported_by_user_id',
-        'report_period',
-        'physical_advance',
-        'financial_spent',
+        'period_type',                  // 'monthly', 'quarterly', etc.
+        'period_value',                 // '2025-Q2', '2025-06'
+        'physical_advance',             // % o valor
+        'physical_target_this_period',  // meta este período
+        'financial_spent',              // gasto ejecutado
+        'financial_target_this_period',
+        'status',                       // 'draft', 'submitted', 'approved', 'rejected'
+        'approved_by_user_id',
+        'approved_at',
+        'rejection_reason',
         'comments',
     ];
 
-    /**
-     * Casts para valores numéricos.
-     */
     protected $casts = [
-        'physical_advance' => 'decimal:2',
-        'financial_spent'  => 'decimal:2',
+        'physical_advance'              => 'decimal:2',
+        'physical_target_this_period'   => 'decimal:2',
+        'financial_spent'               => 'decimal:2',
+        'financial_target_this_period'  => 'decimal:2',
+        'approved_at'                   => 'datetime',
     ];
 
-    /**
-     * Relación: Este progreso pertenece a una Actividad.
-     */
-    public function activity()
+    public function task(): BelongsTo
     {
-        return $this->belongsTo(Activity::class);
+        return $this->belongsTo(Task::class);
     }
 
-    /**
-     * Relación: Usuario que reporta el progreso.
-     */
-    public function reportedBy()
+    public function reportedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reported_by_user_id');
+    }
+
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by_user_id');
+    }
+
+    public function evidences()
+    {
+        return $this->hasMany(Evidence::class);
+    }
+
+    // Accesor: % cumplimiento
+    public function getComplianceAttribute(): float
+    {
+        if ($this->physical_target_this_period <= 0) return 0;
+        return round(($this->physical_advance / $this->physical_target_this_period) * 100, 2);
+    }
+
+    // ¿Aprobado?
+    public function getIsApprovedAttribute(): bool
+    {
+        return $this->status === 'approved';
     }
 }

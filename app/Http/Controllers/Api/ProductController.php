@@ -20,6 +20,26 @@ class ProductController extends Controller
     {
         return $user && $user->rol === User::ROLE_ADMIN;
     }
+    public function byPoaDepartment(Request $request, POADepartment $poaDepartment)
+    {
+        $user = $request->user();
+
+        // ✅ si no es admin, solo su depto
+        if ($user && $user->role !== User::ROLE_ADMIN) {
+            if ((int)$user->department_id !== (int)$poaDepartment->department_id) {
+                return response()->json(['message' => 'No autorizado.'], 403);
+            }
+        }
+
+        $query = Product::with(['poaDepartment', 'poa', 'strategicObjective', 'department'])
+            ->where('poa_department_id', $poaDepartment->id);
+
+        if ($request->filled('search')) {
+            $query->where('name', 'like', '%' . $request->search . '%');
+        }
+
+        return response()->json($query->orderBy('name')->get());
+    }
 
     /**
      * Aplica filtro por departamento según el usuario autenticado.

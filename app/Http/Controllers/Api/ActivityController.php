@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\Product;
 use App\Models\Municipality;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -13,22 +14,45 @@ class ActivityController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Activity::with(['product', 'municipality.province.region']);
+        $user = $request->user();
 
-        // Filtro por producto
+        $query = Activity::with(['product.poaDepartment', 'municipality.province.region']);
+
         if ($request->filled('product_id')) {
             $query->where('product_id', $request->product_id);
         }
 
-        // Búsqueda
         if ($request->filled('search')) {
             $s = $request->search;
             $query->where('name', 'LIKE', "%$s%");
         }
 
-        return response()->json(
-            $query->orderBy('id', 'desc')->get()
-        );
+        // ✅ aplicar seguridad
+        $this->scopeByUserDepartment($query, $user);
+
+        return response()->json($query->orderBy('id', 'desc')->get());
+    }
+
+
+    protected function userIsAdmin(?User $user): bool
+    {
+        // ✅ ojo: en ProductController tenías $user->rol (bug). Aquí usa role
+        return $user && $user->role === User::ROLE_ADMIN;
+    }
+
+    protected function scopeByUserDepartment($query, ?User $user): void
+    {
+        if ($this->userIsAdmin($user)) return;
+
+        $deptId = $user?->department_id;
+        if (!$deptId) {
+            $query->whereRaw('1=0');
+            return;
+        }
+
+        $query->whereHas('product.poaDepartment', function ($q) use ($deptId) {
+            $q->where('department_id', $deptId);
+        });
     }
 
     public function store(Request $request)
@@ -54,13 +78,43 @@ class ActivityController extends Controller
 
         return response()->json($activity->load(['product', 'municipality.province.region']), 201);
     }
-
-    public function show(Activity $activity)
+    public function byProduct(Request $request, Product $product)
     {
+        $user = $request->user();
+
+        // validar acceso por depto si no admin
+        if ($user && $user->role !== User::ROLE_ADMIN) {
+            $deptId = $user->department_id;
+            $pDeptId = $product->poaDepartment?->department_id;
+            if (!$deptId || (int)$deptId !== (int)$pDeptId) {
+                return response()->json(['message' => 'No autorizado.'], 403);
+            }
+        }
+
         return response()->json(
-            $activity->load(['product', 'progresses'])
+            $product->activities()
+                ->with(['municipality.province.region'])
+                ->orderBy('id', 'desc')
+                ->get()
         );
     }
+
+    public function show(Request $request, Activity $activity)
+    {
+        $user = $request->user();
+
+        if (!$this->userIsAdmin($user)) {
+            $deptId = $user?->department_id;
+            $activityDeptId = $activity->product?->poaDepartment?->department_id;
+
+            if (!$deptId || (int)$deptId !== (int)$activityDeptId) {
+                return response()->json(['message' => 'No autorizado.'], 403);
+            }
+        }
+
+        return response()->json($activity->load(['product', 'progresses', 'tasks']));
+    }
+
 
     public function update(Request $request, Activity $activity)
     {

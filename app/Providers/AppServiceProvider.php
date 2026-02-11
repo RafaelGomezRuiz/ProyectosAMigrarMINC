@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Models\Progress;
+use App\Policies\ProgressPolicy;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -10,6 +12,10 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Register any application services.
      */
+
+    protected $policies = [
+        Progress::class => ProgressPolicy::class,
+    ];
     public function register(): void
     {
         //

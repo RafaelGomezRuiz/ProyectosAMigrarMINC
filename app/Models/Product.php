@@ -44,6 +44,14 @@ class Product extends Model
             'poa_id'   // FK en poa_department
         );
     }
+    public function getAccumulatedPhysicalAdvanceAttribute(): float
+    {
+        $activities = $this->activities;
+        if ($activities->isEmpty()) return 0;
+
+        $totalAdvance = $activities->sum('accumulated_physical_advance');
+        return round($totalAdvance / $activities->count(), 2);
+    }
 
     // acceso cómodo: department del producto
     public function department()

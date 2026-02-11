@@ -4,123 +4,76 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Progress;
-use App\Models\Activity;
-use App\Models\User;
+use App\Models\Task;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Auth;
 
 class ProgressController extends Controller
 {
-    public function index(Request $request)
+    public function store(Request $request, Task $task)  // ← Inyecta Task para ligar
     {
-        $query = Progress::query()->with([
-            'activity',
-            'activity.product',
-            'activity.product.poa',
-            'reportedByUser',
-            'evidences'
+        $request->validate([
+            'period_type' => 'required|in:monthly,quarterly,biannual,annual',
+            'period_value' => 'required|string',
+            'physical_advance' => 'required|numeric|min:0',
+            'financial_spent' => 'required|numeric|min:0',
+            'comments' => 'nullable|string',
+            // Otros campos...
+            'evidences.*' => 'file|mimes:pdf,jpg,png,docx|max:2048', // Evidencias múltiples
         ]);
 
-        // filtros opcionales
-        if ($request->filled('activity_id')) {
-            $query->where('activity_id', $request->activity_id);
-        }
+        // Autorización ejemplo: solo responsable o jefe puede reportar
+        $this->authorize('create-progress', $task);  // Asume Policy
 
-        if ($request->filled('report_period')) {
-            $query->where('report_period', $request->report_period);
-        }
-
-        // paginación si Vue la pide
-        if ($request->has('per_page')) {
-            $perPage = intval($request->per_page ?? 10);
-            return response()->json($query->paginate($perPage));
-        }
-
-        // si no envía per_page → mandar todo
-        return response()->json($query->get());
-    }
-
-    public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'activity_id' => [
-                'required',
-                'integer',
-                Rule::exists((new Activity)->getTable(), 'id'),
-            ],
-            'reported_by_user_id' => [
-                'nullable',
-                'integer',
-                Rule::exists((new User)->getTable(), 'id'),
-            ],
-            'report_period' => ['required', 'string', 'max:50'],
-            'physical_advance' => ['required', 'numeric', 'between:0,100'],
-            'financial_spent' => ['nullable', 'numeric', 'min:0'],
-            'comments' => ['nullable', 'string'],
+        $progress = $task->progresses()->create([
+            'reported_by_user_id' => Auth::id(),
+            'period_type' => $request->period_type,
+            'period_value' => $request->period_value,
+            'physical_advance' => $request->physical_advance,
+            'financial_spent' => $request->financial_spent,
+            'status' => 'draft',  // Inicial
+            // Otros...
+            'comments' => $request->comments,
         ]);
 
-        $progress = Progress::create($validated);
+        // Manejo de evidencias (múltiples archivos)
+        if ($request->hasFile('evidences')) {
+            foreach ($request->file('evidences') as $file) {
+                $path = $file->store('evidences/' . $progress->period_value, 'public');
+                $progress->evidences()->create([
+                    'original_name' => $file->getClientOriginalName(),
+                    'file_name' => $file->hashName(),
+                    'file_path' => $path,
+                    'file_type' => $file->getMimeType(),
+                    'file_size' => $file->getSize(),
+                    'uploaded_by_user_id' => Auth::id(),
+                ]);
+            }
+        }
 
-        return response()->json(
-            $progress->load([
-                'activity',
-                'activity.product',
-                'activity.product.poa',
-                'reportedByUser',
-                'evidences'
-            ]),
-            201
-        );
+        return response()->json($progress->load('evidences'), 201);
     }
 
-    public function show(Progress $progress)
+    // Otros métodos: index (listar por task), show, update (para aprobar/rechazar), destroy
+    public function index(Task $task)
     {
-        return response()->json(
-            $progress->load([
-                'activity',
-                'activity.product',
-                'activity.product.poa',
-                'reportedByUser',
-                'evidences'
-            ])
-        );
+        return $task->progresses()->with('evidences')->get();
     }
 
-    public function update(Request $request, Progress $progress)
+    public function approve(Request $request, Progress $progress)
     {
-        $validated = $request->validate([
-            'activity_id' => [
-                'sometimes',
-                'integer',
-                Rule::exists((new Activity)->getTable(), 'id'),
-            ],
-            'reported_by_user_id' => [
-                'sometimes',
-                'nullable',
-                'integer',
-                Rule::exists((new User)->getTable(), 'id'),
-            ],
-            'report_period' => ['sometimes', 'required', 'string', 'max:50'],
-            'physical_advance' => ['sometimes', 'required', 'numeric', 'between:0,100'],
-            'financial_spent' => ['sometimes', 'nullable', 'numeric', 'min:0'],
-            'comments' => ['sometimes', 'nullable', 'string'],
+        // Autorización: solo supervisor/admin
+        $this->authorize('approve', $progress);
+
+        $progress->update([
+            'status' => 'approved',
+            'approved_by_user_id' => Auth::id(),
+            'approved_at' => now(),
         ]);
 
-        $progress->update($validated);
-
-        return response()->json(
-            $progress->load([
-                'activity',
-                'activity.product',
-                'activity.product.poa',
-                'reportedByUser'
-            ])
-        );
+        return response()->json($progress);
     }
 
-    public function destroy(Progress $progress)
-    {
-        $progress->delete();
-        return response()->json(null, 204);
-    }
+    // Similar para reject...
 }

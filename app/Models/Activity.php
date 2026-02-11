@@ -47,4 +47,13 @@ class Activity extends Model
     {
         return $this->hasMany(Task::class);
     }
+    // Avance acumulado de la actividad (promedio de tareas)
+    public function getAccumulatedPhysicalAdvanceAttribute(): float
+    {
+        $tasks = $this->tasks;
+        if ($tasks->isEmpty()) return 0;
+
+        $totalAdvance = $tasks->sum('accumulated_physical_advance');
+        return round($totalAdvance / $tasks->count(), 2); // O pondera por peso si agregas 'weight' en Task
+    }
 }

@@ -104,6 +104,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/poas/{poa}/departments', [PoaDepartmentController::class, 'index']);
         Route::post('/poas/{poa}/departments', [PoaDepartmentController::class, 'store']);
         Route::put('/poa-departments/{poaDepartment}', [PoaDepartmentController::class, 'update']);
+        Route::get('/poa-departments', [PoaDepartmentController::class, 'list']); // ✅ AQUI
+        // ✅ NUEVO: “Mi POA” (poa_department del depto del usuario para un año o el último)
+        Route::get('/my/poa-department', [PoaDepartmentController::class, 'myPoaDepartment']);
 
 
         // Productos: vinculados a POA, Objetivo Estratégico y Departamento
