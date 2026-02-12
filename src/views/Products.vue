@@ -20,6 +20,7 @@ import ProgressSpinner from 'primevue/progressspinner'
 import Toolbar from 'primevue/toolbar'
 import InputNumber from 'primevue/inputnumber'
 import Tag from 'primevue/tag'
+import Checkbox from 'primevue/checkbox'
 
 const route = useRoute()
 const router = useRouter()
@@ -53,7 +54,7 @@ const showModal = ref(false)
 const isEditing = ref(false)
 
 const strategicObjectives = ref([])
-const unitOptions = [
+const unitChoices = [
   { label: 'Porcentual', value: 'porcentual' },
   { label: 'Cuantitativo', value: 'cuantitativo' },
 ]
@@ -66,6 +67,7 @@ const form = ref({
   description: '',
   impact_description: '',
   unit: '',
+  unit_description: '',
   target_value: 0,
   budget_allocated: 0,
 })
@@ -89,6 +91,15 @@ function trunc(txt, max = 70) {
 }
 
 const isPercentUnit = computed(() => form.value.unit === 'porcentual')
+const canEditTarget = computed(() => !!form.value.unit && !!form.value.unit_description?.trim())
+
+function onTargetValueInput(e) {
+  if (!isPercentUnit.value) return
+  const value = Number(e?.value)
+  if (Number.isFinite(value) && value > 100) {
+    form.value.target_value = 100
+  }
+}
 
 /** ============================
  *  DROPDOWN: POA - Department
@@ -150,6 +161,7 @@ function openNewModal() {
     description: '',
     impact_description: '',
     unit: '',
+    unit_description: '',
     target_value: 0,
     budget_allocated: 0,
   }
@@ -174,6 +186,7 @@ function openEditModal(item) {
     description: item.description ?? '',
     impact_description: item.impact_description ?? '',
     unit: item.unit ?? '',
+    unit_description: item.unit_description ?? '',
     target_value: safeNumber(item.target_value, 0),
     budget_allocated: safeNumber(item.budget_allocated, 0),
   }
@@ -201,6 +214,10 @@ async function saveProduct() {
       toast.add({ severity: 'warn', summary: 'Validación', detail: 'Seleccione la unidad de medida.', life: 3000 })
       return
     }
+    if (!form.value.unit_description?.trim()) {
+      toast.add({ severity: 'warn', summary: 'Validación', detail: 'Indique la descripción de la unidad.', life: 3000 })
+      return
+    }
     if (form.value.unit === 'porcentual' && Number(form.value.target_value) > 100) {
       toast.add({ severity: 'warn', summary: 'Validación', detail: 'La meta no puede ser mayor a 100%.', life: 3000 })
       return
@@ -213,6 +230,7 @@ async function saveProduct() {
       description: form.value.description || null,
       impact_description: form.value.impact_description || null,
       unit: form.value.unit || '',
+      unit_description: form.value.unit_description || '',
       target_value: safeNumber(form.value.target_value, 0),
       budget_allocated: safeNumber(form.value.budget_allocated, 0),
     }
@@ -499,16 +517,25 @@ watch(localSearch, (v) => {
           <Textarea v-model="form.impact_description" class="w-full" autoResize rows="3" />
         </div>
 
-        <div>
-          <label class="block text-sm font-medium mb-2">Unidad</label>
-          <Dropdown
-            v-model="form.unit"
-            :options="unitOptions"
-            optionLabel="label"
-            optionValue="value"
-            placeholder="Seleccione..."
-            class="w-full"
-          />
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium mb-2">Unidad</label>
+            <div class="space-y-2">
+              <label v-for="opt in unitChoices" :key="opt.value" class="flex items-center gap-2">
+                <Checkbox
+                  :modelValue="form.unit === opt.value"
+                  binary
+                  @update:modelValue="(val) => { form.unit = val ? opt.value : '' }"
+                />
+                <span>{{ opt.label }}</span>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium mb-2">Descripcion de la unidad</label>
+            <InputText v-model="form.unit_description" class="w-full" />
+          </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -521,7 +548,11 @@ watch(localSearch, (v) => {
               :maxFractionDigits="2"
               :suffix="isPercentUnit ? '%' : ''"
               :max="isPercentUnit ? 100 : null"
+              :disabled="!canEditTarget"
+              :title="!canEditTarget ? 'Primero selecciona la unidad y escribe su descripcion.' : ''"
+              @input="onTargetValueInput"
             />
+            <small v-if="!canEditTarget" class="text-gray-500">Completa unidad y descripcion para habilitar la meta.</small>
           </div>
           <div>
             <label class="block text-sm font-medium mb-2">Presupuesto Asignado</label>
