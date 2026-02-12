@@ -41,6 +41,7 @@ const groupedMenu = computed(() => {
       requiresHead: r.meta?.requiresHead === true
     }))
     .filter(r => r.label && r.section)
+    .filter(r => (r.section !== 'Planificacion' ? true : r.name === 'POA'))
     .filter(r => {
       if (r.requiresGeneralView && !authStore.canViewGeneralPoa) return false
       if (r.requiresHead && !authStore.canAddUsers) return false
@@ -59,6 +60,41 @@ const groupedMenu = computed(() => {
     .map(section => ({ section, items: map.get(section) || [] }))
     .filter(g => g.items.length > 0)
 })
+
+/* ===============================
+   FLOW TRACKING (POA)
+=============================== */
+const flowRouteNames = new Set(['POA', 'Products', 'Activities', 'Tasks', 'TaskProgress'])
+
+const flowLevel = computed(() => {
+  const name = String(route.name || '')
+  if (name === 'POA') return 1
+  if (name === 'Products') return 2
+  if (name === 'Activities') return 3
+  if (name === 'Tasks' || name === 'TaskProgress') return 4
+  return 0
+})
+
+const flowTrail = computed(() => {
+  const poaDepartmentId = route.query.poa_department_id || route.params.poa_department_id
+  const productId = route.query.product_id || route.params.product_id
+  const activityId = route.query.activity_id || route.params.activity_id
+
+  const steps = [
+    { label: 'POA', to: { name: 'POA' }, requiresId: false },
+    { label: 'Productos', to: poaDepartmentId ? { name: 'Products', query: { poa_department_id: poaDepartmentId } } : null, requiresId: true },
+    { label: 'Actividades', to: productId ? { name: 'Activities', query: { product_id: productId } } : null, requiresId: true },
+    { label: 'Tareas', to: activityId ? { name: 'Tasks', query: { activity_id: activityId } } : null, requiresId: true },
+  ]
+
+  return steps.slice(0, flowLevel.value).map((s, idx) => ({
+    ...s,
+    key: idx,
+    isActive: idx === flowLevel.value - 1,
+  }))
+})
+
+const showFlowTrail = computed(() => flowRouteNames.has(String(route.name || '')))
 
 /* ===============================
    DEPARTAMENTO
@@ -153,6 +189,19 @@ const handleLogout = async () => {
           <h1 class="sic-page-title">
             {{ route.meta?.label || 'Inicio' }}
           </h1>
+
+          <div v-if="showFlowTrail" class="sic-trail">
+            <span class="sic-trail-label">Ruta:</span>
+            <template v-for="item in flowTrail" :key="item.key">
+              <RouterLink v-if="item.to" :to="item.to" class="sic-trail-link" :class="{ active: item.isActive }">
+                {{ item.label }}
+              </RouterLink>
+              <span v-else class="sic-trail-text" :class="{ active: item.isActive }">
+                {{ item.label }}
+              </span>
+              <span v-if="!item.isActive" class="sic-trail-sep">/</span>
+            </template>
+          </div>
 
           <div class="sic-badges">
             <span><b>General:</b> {{ authStore.canViewGeneralPoa ? 'Sí' : 'No' }}</span>
@@ -299,6 +348,34 @@ const handleLogout = async () => {
 
 .sic-section { font-size: 12px; color: #6B7280 }
 .sic-page-title { font-size: 20px; font-weight: 700; color: #1B2C6B }
+
+.sic-trail {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #6B7280;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sic-trail-label { font-weight: 600; color: #4B5563 }
+
+.sic-trail-link,
+.sic-trail-text {
+  color: #1B2C6B;
+  text-decoration: none;
+}
+
+.sic-trail-link:hover { text-decoration: underline }
+
+.sic-trail-link.active,
+.sic-trail-text.active {
+  font-weight: 700;
+  color: #111827;
+}
+
+.sic-trail-sep { color: #9CA3AF }
 
 .sic-badges {
   font-size: 11px;

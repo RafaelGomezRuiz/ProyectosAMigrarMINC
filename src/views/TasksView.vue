@@ -252,17 +252,22 @@ const openEditModal = (task) => {
 }
 
 const goToProgress = (task) => {
-  // Ajusta según tu estructura de rutas real
-  // Ejemplo: necesitas pasar toda la jerarquía
+  const activityId = task?.activity_id || selectedActivityId.value
+  if (!activityId) {
+    toast.add({ severity: 'warn', summary: 'Validación', detail: 'Seleccione una actividad para ver avances.' })
+    return
+  }
+
   router.push({
     name: 'TaskProgress',  // nombre de ruta que definimos antes
     params: {
       // Si tienes estos valores en el contexto (puedes pasarlos por query o store)
       // poaId: ..., poaDepartmentId: ..., productId: ..., activityId: task.activity_id,
+      activity_id: activityId,
       taskId: task.id,
     },
     query: {
-      activity_id: task.activity_id,
+      activity_id: activityId,
       // Agrega más si los tienes disponibles (year, poa_id, etc.)
     }
   })
