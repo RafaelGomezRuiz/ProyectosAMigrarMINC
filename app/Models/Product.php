@@ -18,6 +18,7 @@ class Product extends Model
         'description',
         'impact_description',
         'unit',
+        'unit_description',
         'target_value',
         'budget_allocated',
     ];

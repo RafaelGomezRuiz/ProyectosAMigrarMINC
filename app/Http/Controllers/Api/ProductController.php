@@ -151,6 +151,7 @@ class ProductController extends Controller
             'description'        => 'nullable|string',
             'impact_description' => 'nullable|string',
             'unit'               => ['required', Rule::in(['porcentual', 'cuantitativo'])],
+            'unit_description'   => 'required|string',
             'target_value'       => 'required|numeric',
             'budget_allocated'   => 'required|numeric|min:0',
         ];
@@ -252,6 +253,7 @@ class ProductController extends Controller
             'description'        => 'sometimes|nullable|string',
             'impact_description' => 'sometimes|nullable|string',
             'unit'               => ['sometimes', Rule::in(['porcentual', 'cuantitativo'])],
+            'unit_description'   => 'sometimes|nullable|string',
             'target_value'       => 'sometimes|numeric',
             'budget_allocated'   => 'sometimes|numeric|min:0',
         ];
