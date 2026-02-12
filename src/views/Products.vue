@@ -95,11 +95,18 @@ const canEditTarget = computed(() => !!form.value.unit && !!form.value.unit_desc
 
 function onTargetValueInput(e) {
   if (!isPercentUnit.value) return
+
   const value = Number(e?.value)
-  if (Number.isFinite(value) && value > 100) {
+
+  if (!Number.isFinite(value)) return
+
+  if (value > 100) {
     form.value.target_value = 100
+  } else if (value < 0) {
+    form.value.target_value = 0
   }
 }
+
 
 /** ============================
  *  DROPDOWN: POA - Department
@@ -342,6 +349,19 @@ watch(localSearch, (v) => {
   // mantenemos compatibilidad con el store si lo usabas en otros lados
   productsStore.search = v
 })
+
+watch(
+  () => form.value.unit,
+  (newUnit, oldUnit) => {
+    if (newUnit === 'porcentual') {
+      // Si vienes de cuantitativo con un número grande, lo normalizas
+      if (Number(form.value.target_value) > 100) {
+        form.value.target_value = 100
+      }
+    }
+  }
+)
+
 </script>
 
 <template>
@@ -542,6 +562,7 @@ watch(localSearch, (v) => {
           <div>
             <label class="block text-sm font-medium mb-2">Meta</label>
             <InputNumber
+              :key="form.unit"
               v-model="form.target_value"
               class="w-full"
               :minFractionDigits="0"
