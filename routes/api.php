@@ -120,6 +120,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Reportes de avance
         Route::apiResource('progresses', ProgressController::class);
+        Route::get('tasks/{task}/progresses', [ProgressController::class, 'index']);
+        Route::post('tasks/{task}/progresses', [ProgressController::class, 'store']);
+        Route::post('progresses/{progress}/approve', [ProgressController::class, 'approve']);
 
         // Evidencias
         Route::apiResource('evidences', EvidenceController::class);
