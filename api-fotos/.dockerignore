@@ -1,0 +1,12 @@
+.git
+.github
+
+tests
+
+docker-compose.yml
+#.env
+
+.env
+
+.gitignore
+README.md
