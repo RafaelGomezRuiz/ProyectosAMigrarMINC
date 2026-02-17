@@ -29,6 +29,7 @@ function goHome() {
 function goToStackEntry(index: number) {
   // Go to a specific breadcrumb entry (not the last one)
   const entry = navStack.value[index]
+  if (!entry) return
   navStack.value = navStack.value.slice(0, index)
   router.push({ name: 'Album', params: { id: entry.id } })
 }
@@ -36,6 +37,7 @@ function goToStackEntry(index: number) {
 function goBack() {
   if (navStack.value.length > 0) {
     const prev = navStack.value[navStack.value.length - 1]
+    if (!prev) return
     navStack.value = navStack.value.slice(0, -1)
     router.push({ name: 'Album', params: { id: prev.id } })
   } else {
@@ -158,7 +160,8 @@ const thumbs = computed<Photo[]>(() => (allPhotos.value.length > 1 ? allPhotos.v
 const masonryColumns = computed<Photo[][]>(() => {
   const cols: Photo[][] = [[], [], []]
   thumbs.value.forEach((p, i) => {
-    cols[i % 3].push(p)
+    const col = cols[i % 3]
+    if (col) col.push(p)
   })
   return cols
 })
@@ -167,7 +170,8 @@ const masonryColumns = computed<Photo[][]>(() => {
 const masonryColumns2 = computed<Photo[][]>(() => {
   const cols: Photo[][] = [[], []]
   thumbs.value.forEach((p, i) => {
-    cols[i % 2].push(p)
+    const col = cols[i % 2]
+    if (col) col.push(p)
   })
   return cols
 })
@@ -196,7 +200,7 @@ onBeforeUnmount(() => {
       <nav class="nav-bar">
         <button class="back-btn" type="button" @click="goBack">
           <span class="back-arrow">←</span>
-          <span class="back-label">{{ navStack.length > 0 ? navStack[navStack.length - 1].name : 'Inicio' }}</span>
+          <span class="back-label">{{ navStack.length > 0 ? navStack[navStack.length - 1]?.name : 'Inicio' }}</span>
         </button>
 
         <ol class="breadcrumb" aria-label="Navegación">
@@ -224,7 +228,7 @@ onBeforeUnmount(() => {
       <div class="title-block">
         <h2 class="title">{{ albums.current?.name || 'Álbum' }}</h2>
         <span v-if="navStack.length > 0" class="title-parent">
-          en <em>{{ navStack[navStack.length - 1].name }}</em>
+          en <em>{{ navStack[navStack.length - 1]?.name }}</em>
         </span>
       </div>
 
@@ -256,7 +260,7 @@ onBeforeUnmount(() => {
                 <div
                   v-else
                   class="albumCoverGrad"
-                  :style="{ background: subAlbumCoverBg(idx) }"
+                  :style="{ background: subAlbumCoverBg(Number(idx)) }"
                 >
                   <span class="albumCoverIcon">📁</span>
                 </div>
