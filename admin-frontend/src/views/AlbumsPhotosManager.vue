@@ -4,7 +4,6 @@ import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
 
 import Tree from 'primevue/tree'
-import Toolbar from 'primevue/toolbar'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import InputText from 'primevue/inputtext'
@@ -331,227 +330,390 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="p-3">
-    <Toolbar class="mb-3">
-      <template #start>
-        <div class="flex align-items-center gap-2">
-          <Button icon="pi pi-refresh" label="Refrescar" @click="albumsStore.fetchTree()" />
-          <span class="text-lg font-semibold">Administración de Álbumes & Fotos</span>
-        </div>
-      </template>
-
-      <template #end>
-        <div class="flex gap-2">
-          <Button icon="pi pi-folder-plus" label="Nuevo álbum (root)" severity="secondary" @click="openCreateAlbum(null)" />
-          <Button icon="pi pi-image" label="Subir foto(s)" @click="openUploadPhoto()" :disabled="!selectedAlbumId" />
-        </div>
-      </template>
-    </Toolbar>
-
-    <div class="grid">
-      <!-- Left: Albums tree -->
-      <div class="col-12 md:col-4">
-        <div class="p-3 border-round surface-card">
-          <div class="flex align-items-center justify-content-between mb-2">
-            <div class="font-semibold">Álbumes</div>
-
-            <div class="flex gap-2">
-              <Button icon="pi pi-folder-plus" severity="secondary" rounded text :disabled="!selectedAlbumId" @click="openCreateAlbum(selectedAlbumId)" />
-              <Button icon="pi pi-pencil" severity="secondary" rounded text :disabled="!selectedAlbumId" @click="openEditAlbum()" />
-              <Button icon="pi pi-trash" severity="danger" rounded text :disabled="!selectedAlbumId" @click="confirmDeleteAlbum()" />
-            </div>
+  <div class="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6">
+    <!-- Header Toolbar -->
+    <div class="bg-white rounded-2xl shadow-lg border border-slate-200 mb-6 p-6">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-4">
+          <div class="bg-gradient-to-br from-indigo-500 to-indigo-600 p-3 rounded-xl shadow-md">
+            <i class="pi pi-images text-white text-2xl"></i>
           </div>
-
-          <div v-if="albumsStore.loading" class="flex justify-content-center py-6">
-            <ProgressSpinner />
+          <div>
+            <h1 class="text-2xl font-bold text-slate-800">Administración de Álbumes & Fotos</h1>
+            <p class="text-sm text-slate-600 mt-1">Gestiona tu biblioteca de imágenes</p>
           </div>
+        </div>
 
-          <Tree
-            v-else
-            :value="albumsStore.treeNodes"
-            selectionMode="single"
-            v-model:selectionKeys="selectedTreeKeys"
-            class="w-full"
+        <div class="flex gap-3">
+          <Button 
+            icon="pi pi-refresh" 
+            label="Refrescar" 
+            @click="albumsStore.fetchTree()"
+            class="!bg-white !text-slate-700 !border-slate-300 hover:!bg-slate-50 shadow-sm"
+          />
+          <Button 
+            icon="pi pi-folder-plus" 
+            label="Nuevo Álbum Root" 
+            @click="openCreateAlbum(null)"
+            class="!bg-emerald-600 !border-emerald-600 hover:!bg-emerald-700 shadow-md"
+          />
+          <Button 
+            icon="pi pi-upload" 
+            label="Subir Foto(s)" 
+            @click="openUploadPhoto()" 
+            :disabled="!selectedAlbumId"
+            class="!bg-indigo-600 !border-indigo-600 hover:!bg-indigo-700 shadow-md disabled:!bg-slate-300"
           />
         </div>
       </div>
+    </div>
 
-      <!-- Right: Photos list -->
-      <div class="col-12 md:col-8">
-        <div class="p-3 border-round surface-card">
-          <div class="flex align-items-center justify-content-between mb-2">
-            <div class="font-semibold">
-              Fotos
-              <span v-if="selectedAlbumId" class="text-sm opacity-70">
-                (Álbum ID: {{ selectedAlbumId }}) — Total: {{ photosStore.total }}
-              </span>
-              <span v-else class="text-sm opacity-70">Selecciona un álbum</span>
+    <!-- Main Content Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left Panel: Albums Tree -->
+      <div class="lg:col-span-4">
+        <div class="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden h-full">
+          <!-- Tree Header -->
+          <div class="bg-gradient-to-r from-slate-50 to-white p-5 border-b border-slate-200">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <i class="pi pi-folder text-indigo-600 text-lg"></i>
+                <h2 class="text-lg font-bold text-slate-800">Estructura de Álbumes</h2>
+              </div>
             </div>
 
+            <!-- Action Buttons -->
             <div class="flex gap-2">
-              <Button
-                icon="pi pi-trash"
-                label="Eliminar seleccionadas"
-                severity="danger"
-                :disabled="!selectedPhotos.length"
-                @click="confirmDeleteSelected"
+              <Button 
+                icon="pi pi-folder-plus" 
+                tooltip="Nuevo subálbum"
+                tooltipOptions="{ position: 'bottom' }"
+                :disabled="!selectedAlbumId" 
+                @click="openCreateAlbum(selectedAlbumId)"
+                class="flex-1 !bg-slate-100 hover:!bg-slate-200 !text-slate-700 !border-0 disabled:!bg-slate-50"
+                size="small"
+              />
+              <Button 
+                icon="pi pi-pencil" 
+                tooltip="Editar álbum"
+                tooltipOptions="{ position: 'bottom' }"
+                :disabled="!selectedAlbumId" 
+                @click="openEditAlbum()"
+                class="!bg-blue-100 hover:!bg-blue-200 !text-blue-700 !border-0 disabled:!bg-slate-50"
+                rounded
+                text
+              />
+              <Button 
+                icon="pi pi-trash" 
+                tooltip="Eliminar álbum"
+                tooltipOptions="{ position: 'bottom' }"
+                :disabled="!selectedAlbumId" 
+                @click="confirmDeleteAlbum()"
+                class="!bg-red-100 hover:!bg-red-200 !text-red-700 !border-0 disabled:!bg-slate-50"
+                rounded
+                text
               />
             </div>
           </div>
 
-          <div v-if="isBusy && selectedAlbumId" class="flex justify-content-center py-6">
-            <ProgressSpinner />
+          <!-- Tree Content -->
+          <div class="p-5">
+            <div v-if="albumsStore.loading" class="flex justify-center items-center py-16">
+              <div class="text-center">
+                <ProgressSpinner style="width: 50px; height: 50px" strokeWidth="4" />
+                <p class="text-slate-600 text-sm mt-3">Cargando álbumes...</p>
+              </div>
+            </div>
+
+            <div v-else-if="!albumsStore.treeNodes?.length" class="text-center py-16 text-slate-400">
+              <i class="pi pi-folder-open text-5xl mb-4 block opacity-30"></i>
+              <p class="font-medium">No hay álbumes</p>
+              <p class="text-sm mt-1">Crea tu primer álbum para comenzar</p>
+            </div>
+
+            <Tree
+              v-else
+              :value="albumsStore.treeNodes"
+              selectionMode="single"
+              v-model:selectionKeys="selectedTreeKeys"
+              class="w-full albums-tree"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Panel: Photos List -->
+      <div class="lg:col-span-8">
+        <div class="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+          <!-- Photos Header -->
+          <div class="bg-gradient-to-r from-slate-50 to-white p-5 border-b border-slate-200">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="flex items-center gap-2">
+                  <i class="pi pi-image text-indigo-600 text-lg"></i>
+                  <h2 class="text-lg font-bold text-slate-800">Fotografías</h2>
+                </div>
+                <div class="mt-1">
+                  <span v-if="selectedAlbumId" class="text-sm text-slate-600">
+                    <span class="font-mono bg-slate-100 px-2 py-0.5 rounded text-xs">Álbum #{{ selectedAlbumId }}</span>
+                    <span class="mx-2 text-slate-300">•</span>
+                    <span class="font-semibold text-indigo-600">{{ photosStore.total }}</span> fotos totales
+                  </span>
+                  <span v-else class="text-sm text-amber-600 flex items-center gap-1">
+                    <i class="pi pi-info-circle text-xs"></i>
+                    Selecciona un álbum para ver sus fotos
+                  </span>
+                </div>
+              </div>
+
+              <Button
+                v-if="selectedPhotos.length"
+                icon="pi pi-trash"
+                :label="`Eliminar (${selectedPhotos.length})`"
+                @click="confirmDeleteSelected"
+                class="!bg-red-100 hover:!bg-red-200 !text-red-700 !border-red-200"
+              />
+            </div>
           </div>
 
-          <DataTable
-            v-else
-            :value="photosStore.items"
-            dataKey="id"
-            responsiveLayout="scroll"
-            class="w-full"
-            v-model:selection="selectedPhotos"
-            selectionMode="multiple"
-          >
-            <Column selectionMode="multiple" headerStyle="width: 3rem" />
+          <!-- Photos Content -->
+          <div class="p-6">
+            <div v-if="isBusy && selectedAlbumId" class="flex justify-center items-center py-16">
+              <div class="text-center">
+                <ProgressSpinner style="width: 50px; height: 50px" strokeWidth="4" />
+                <p class="text-slate-600 text-sm mt-3">Cargando fotos...</p>
+              </div>
+            </div>
 
-            <Column header="Preview" style="width: 110px">
-              <template #body="{ data }">
-                <img
-                  v-if="data.url"
-                  :src="data.url"
-                  alt="preview"
-                  style="width: 90px; height: 60px; object-fit: cover; border-radius: 10px;"
-                />
-                <div v-else class="text-xs opacity-60">Sin URL</div>
-              </template>
-            </Column>
+            <div v-else-if="!selectedAlbumId" class="text-center py-16 text-slate-400">
+              <i class="pi pi-images text-6xl mb-4 block opacity-20"></i>
+              <p class="font-medium text-lg">Selecciona un álbum</p>
+              <p class="text-sm mt-2">Elige un álbum del panel izquierdo para ver sus fotografías</p>
+            </div>
 
-            <Column field="title" header="Título" />
+            <div v-else-if="!photosStore.items?.length" class="text-center py-16 text-slate-400">
+              <i class="pi pi-image text-6xl mb-4 block opacity-20"></i>
+              <p class="font-medium text-lg">Este álbum está vacío</p>
+              <p class="text-sm mt-2">Sube tu primera foto para comenzar</p>
+              <Button 
+                icon="pi pi-upload" 
+                label="Subir Fotos" 
+                @click="openUploadPhoto()"
+                class="mt-4 !bg-indigo-600 !border-indigo-600"
+              />
+            </div>
 
-            <Column field="description" header="Descripción">
-              <template #body="{ data }">
-                <span class="text-sm">{{ data.description || '—' }}</span>
-              </template>
-            </Column>
+            <DataTable
+              v-else
+              :value="photosStore.items"
+              dataKey="id"
+              responsiveLayout="scroll"
+              class="photos-table"
+              v-model:selection="selectedPhotos"
+              selectionMode="multiple"
+            >
+              <Column selectionMode="multiple" headerStyle="width: 50px" />
 
-            <Column header="Acciones" style="width: 170px">
-              <template #body="{ data }">
-                <div class="flex gap-2">
-                  <Button icon="pi pi-pencil" severity="secondary" rounded text @click="openEditPhoto(data)" />
-                  <Button icon="pi pi-trash" severity="danger" rounded text @click="confirmDeletePhoto(data)" />
-                </div>
-              </template>
-            </Column>
-          </DataTable>
+              <Column header="Vista Previa" style="width: 140px">
+                <template #body="{ data }">
+                  <div class="relative group">
+                    <img
+                      v-if="data.url"
+                      :src="data.url"
+                      alt="preview"
+                      class="w-28 h-20 object-cover rounded-lg shadow-md group-hover:shadow-xl transition-all duration-200"
+                    />
+                    <div v-else class="w-28 h-20 bg-slate-100 rounded-lg flex items-center justify-center">
+                      <i class="pi pi-image text-slate-300 text-2xl"></i>
+                    </div>
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-lg flex items-end justify-center pb-2">
+                      <span class="text-white text-xs font-medium">Ver</span>
+                    </div>
+                  </div>
+                </template>
+              </Column>
 
-          <div class="mt-3" v-if="selectedAlbumId">
-            <Paginator
-              :rows="photosStore.perPage"
-              :totalRecords="photosStore.total"
-              :first="(photosStore.page - 1) * photosStore.perPage"
-              :rowsPerPageOptions="[12, 24, 48, 96]"
-              @page="onPage"
-            />
+              <Column field="title" header="Título">
+                <template #body="{ data }">
+                  <div class="font-semibold text-slate-800">{{ data.title }}</div>
+                </template>
+              </Column>
+
+              <Column field="description" header="Descripción">
+                <template #body="{ data }">
+                  <span class="text-sm text-slate-600">{{ data.description || '—' }}</span>
+                </template>
+              </Column>
+
+              <Column header="Acciones" style="width: 120px">
+                <template #body="{ data }">
+                  <div class="flex gap-2">
+                    <Button 
+                      icon="pi pi-pencil" 
+                      @click="openEditPhoto(data)"
+                      class="!bg-blue-100 hover:!bg-blue-200 !text-blue-700 !border-0"
+                      rounded
+                      text
+                      size="small"
+                    />
+                    <Button 
+                      icon="pi pi-trash" 
+                      @click="confirmDeletePhoto(data)"
+                      class="!bg-red-100 hover:!bg-red-200 !text-red-700 !border-0"
+                      rounded
+                      text
+                      size="small"
+                    />
+                  </div>
+                </template>
+              </Column>
+            </DataTable>
+
+            <!-- Pagination -->
+            <div class="mt-4" v-if="selectedAlbumId && photosStore.items?.length">
+              <Paginator
+                :rows="photosStore.perPage"
+                :totalRecords="photosStore.total"
+                :first="(photosStore.page - 1) * photosStore.perPage"
+                :rowsPerPageOptions="[12, 24, 48, 96]"
+                @page="onPage"
+                class="!border-0 !bg-slate-50 rounded-lg"
+              />
+            </div>
           </div>
         </div>
       </div>
     </div>
 
     <!-- Album Dialog -->
-    <Dialog v-model:visible="showAlbumDialog" modal :header="albumEditingId ? 'Editar álbum' : 'Nuevo álbum'" :style="{ width: '520px' }">
-      <div class="flex flex-column gap-3">
+    <Dialog 
+      v-model:visible="showAlbumDialog" 
+      modal 
+      :header="albumEditingId ? 'Editar Álbum' : 'Nuevo Álbum'" 
+      :style="{ width: '540px' }"
+      class="album-dialog"
+    >
+      <div class="space-y-4 py-2">
         <div>
-          <label class="block mb-1 font-medium">Nombre</label>
-          <InputText v-model="albumForm.name" class="w-full" placeholder="Ej: Carnaval 2026" />
+          <label class="block mb-2 font-semibold text-slate-700 flex items-center gap-2">
+            <i class="pi pi-tag text-sm"></i>
+            Nombre del Álbum
+          </label>
+          <InputText 
+            v-model="albumForm.name" 
+            class="w-full" 
+            placeholder="Ej: Carnaval 2026"
+          />
         </div>
 
         <div>
-          <label class="block mb-1 font-medium">Parent (opcional)</label>
+          <label class="block mb-2 font-semibold text-slate-700 flex items-center gap-2">
+            <i class="pi pi-folder text-sm"></i>
+            Álbum Padre (opcional)
+          </label>
           <Dropdown
             v-model="albumForm.parent_id"
             :options="parentOptions"
             optionLabel="label"
             optionValue="value"
             showClear
-            placeholder="Sin parent (root)"
+            placeholder="Sin padre (será un álbum root)"
             class="w-full"
           />
-          <small class="opacity-70">Si eliges un parent, este álbum será un sub-álbum.</small>
+          <small class="text-slate-500 mt-1 block">
+            Si eliges un álbum padre, este será un subálbum de ese álbum
+          </small>
         </div>
       </div>
 
       <template #footer>
-        <Button label="Cancelar" severity="secondary" @click="showAlbumDialog = false" />
-        <Button label="Guardar" @click="saveAlbum()" />
+        <Button 
+          label="Cancelar" 
+          @click="showAlbumDialog = false"
+          class="!bg-slate-100 hover:!bg-slate-200 !text-slate-700 !border-0"
+        />
+        <Button 
+          label="Guardar" 
+          @click="saveAlbum()"
+          class="!bg-indigo-600 !border-indigo-600 hover:!bg-indigo-700"
+        />
       </template>
     </Dialog>
 
-    <!-- Photo Dialog (FIXED STRUCTURE: one footer only) -->
+    <!-- Photo Dialog -->
     <Dialog
       v-model:visible="showPhotoDialog"
       modal
-      :header="isEditMode ? 'Editar foto' : 'Subir foto(s)'"
-      :style="{ width: '720px' }"
+      :header="isEditMode ? 'Editar Fotografía' : 'Subir Fotografía(s)'"
+      :style="{ width: '800px' }"
+      class="photo-dialog"
     >
-      <!-- BODY -->
-      <div v-if="isEditMode" class="grid">
-        <div class="col-12 md:col-7">
-          <div class="flex flex-column gap-3">
-            <div>
-              <label class="block mb-1 font-medium">Álbum</label>
-              <Dropdown
-                v-model="photoForm.album_id"
-                :options="parentOptions"
-                optionLabel="label"
-                optionValue="value"
-                class="w-full"
-                placeholder="Selecciona álbum"
-              />
-            </div>
+      <!-- EDIT MODE -->
+      <div v-if="isEditMode" class="grid grid-cols-1 md:grid-cols-3 gap-6 py-2">
+        <div class="md:col-span-2 space-y-4">
+          <div>
+            <label class="block mb-2 font-semibold text-slate-700">Álbum</label>
+            <Dropdown
+              v-model="photoForm.album_id"
+              :options="parentOptions"
+              optionLabel="label"
+              optionValue="value"
+              class="w-full"
+              placeholder="Selecciona álbum"
+            />
+          </div>
 
-            <div>
-              <label class="block mb-1 font-medium">Título</label>
-              <InputText v-model="photoForm.title" class="w-full" />
-            </div>
+          <div>
+            <label class="block mb-2 font-semibold text-slate-700">Título</label>
+            <InputText v-model="photoForm.title" class="w-full" />
+          </div>
 
-            <div>
-              <label class="block mb-1 font-medium">Descripción</label>
-              <Textarea v-model="photoForm.description" rows="4" class="w-full" />
-            </div>
+          <div>
+            <label class="block mb-2 font-semibold text-slate-700">Descripción</label>
+            <Textarea v-model="photoForm.description" rows="4" class="w-full" />
+          </div>
 
-            <div>
-              <label class="block mb-1 font-medium">Reemplazar archivo (opcional)</label>
-              <input type="file" accept="image/*" class="w-full" @change="onPickFile" />
-            </div>
+          <div>
+            <label class="block mb-2 font-semibold text-slate-700">Reemplazar Archivo (opcional)</label>
+            <input 
+              type="file" 
+              accept="image/*" 
+              class="w-full p-2 border border-slate-300 rounded-lg hover:border-indigo-400 transition-colors file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-medium hover:file:bg-indigo-100" 
+              @change="onPickFile" 
+            />
           </div>
         </div>
 
-        <div class="col-12 md:col-5">
-          <div class="p-3 border-round surface-ground">
-            <div class="font-semibold mb-2">Preview</div>
+        <div class="md:col-span-1">
+          <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+            <div class="font-semibold mb-3 text-slate-700">Vista Previa</div>
 
             <img
               v-if="photoEditing?.url && !photoForm.file"
               :src="photoEditing.url"
               alt="preview"
-              style="width: 100%; max-height: 240px; object-fit: cover; border-radius: 12px;"
+              class="w-full rounded-lg shadow-md"
             />
 
             <img
               v-else-if="photoForm.file"
               :src="URL.createObjectURL(photoForm.file)"
               alt="preview"
-              style="width: 100%; max-height: 240px; object-fit: cover; border-radius: 12px;"
+              class="w-full rounded-lg shadow-md"
             />
 
-            <div v-else class="text-sm opacity-70">Selecciona una imagen para ver el preview.</div>
+            <div v-else class="text-sm text-slate-400 text-center py-8">
+              <i class="pi pi-image text-4xl block mb-2 opacity-30"></i>
+              Sin imagen
+            </div>
           </div>
         </div>
       </div>
 
-      <div v-else class="flex flex-column gap-3">
+      <!-- UPLOAD MODE -->
+      <div v-else class="space-y-4 py-2">
         <div>
-          <label class="block mb-1 font-medium">Álbum destino</label>
+          <label class="block mb-2 font-semibold text-slate-700">Álbum Destino</label>
           <Dropdown
             v-model="photoForm.album_id"
             :options="parentOptions"
@@ -562,49 +724,178 @@ onMounted(async () => {
           />
         </div>
 
-        <div class="grid">
-          <div class="col-12 md:col-6">
-            <label class="block mb-1 font-medium">Título por defecto (opcional)</label>
-            <InputText v-model="bulkTitle" class="w-full" placeholder="Vacío = usa nombre del archivo" />
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block mb-2 font-semibold text-slate-700">Título por Defecto (opcional)</label>
+            <InputText 
+              v-model="bulkTitle" 
+              class="w-full" 
+              placeholder="Vacío = nombre del archivo" 
+            />
           </div>
 
-          <div class="col-12 md:col-6">
-            <label class="block mb-1 font-medium">Descripción por defecto (opcional)</label>
-            <InputText v-model="bulkDescription" class="w-full" placeholder="Se aplicará a todas" />
+          <div>
+            <label class="block mb-2 font-semibold text-slate-700">Descripción por Defecto (opcional)</label>
+            <InputText 
+              v-model="bulkDescription" 
+              class="w-full" 
+              placeholder="Aplicará a todas las fotos" 
+            />
           </div>
         </div>
 
         <div>
-          <label class="block mb-1 font-medium">Seleccionar fotos</label>
-          <input type="file" accept="image/*" multiple class="w-full" @change="onPickManyFiles" />
-          <small class="opacity-70">Selecciona una o varias.</small>
+          <label class="block mb-2 font-semibold text-slate-700">Seleccionar Archivos</label>
+          <input 
+            type="file" 
+            accept="image/*" 
+            multiple 
+            class="w-full p-2 border border-slate-300 rounded-lg hover:border-indigo-400 transition-colors file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-medium hover:file:bg-indigo-100" 
+            @change="onPickManyFiles" 
+          />
+          <small class="text-slate-500 mt-1 block">Puedes seleccionar una o varias imágenes</small>
         </div>
 
-        <div class="p-2 border-round surface-ground" v-if="bulkFiles.length">
-          <div class="font-semibold mb-2">Archivos seleccionados ({{ bulkFiles.length }})</div>
-          <ul class="m-0 pl-3">
-            <li v-for="f in bulkFiles" :key="f.name" class="text-sm">
-              {{ f.name }} ({{ Math.round(f.size / 1024) }} KB)
-            </li>
-          </ul>
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200" v-if="bulkFiles.length">
+          <div class="font-semibold mb-3 text-slate-700 flex items-center gap-2">
+            <i class="pi pi-images text-indigo-600"></i>
+            Archivos Seleccionados ({{ bulkFiles.length }})
+          </div>
+          <div class="space-y-2 max-h-48 overflow-y-auto">
+            <div 
+              v-for="f in bulkFiles" 
+              :key="f.name" 
+              class="flex items-center justify-between bg-white p-2 rounded-lg text-sm"
+            >
+              <div class="flex items-center gap-2 flex-1 min-w-0">
+                <i class="pi pi-file-image text-indigo-500"></i>
+                <span class="truncate font-medium text-slate-700">{{ f.name }}</span>
+              </div>
+              <span class="text-xs text-slate-500 ml-2">{{ Math.round(f.size / 1024) }} KB</span>
+            </div>
+          </div>
         </div>
 
-        <div class="p-2 border-round surface-ground" v-if="!bulkFiles.length">
-          <div class="font-semibold mb-2">Subir 1 foto (opcional)</div>
-          <small class="opacity-70">Si prefieres subir 1 con título/descripcion manual, usa el modo “editar” no aplica aquí. Selecciona múltiples arriba.</small>
+        <div class="bg-blue-50 rounded-xl p-4 border border-blue-200" v-if="!bulkFiles.length">
+          <div class="flex items-start gap-3">
+            <i class="pi pi-info-circle text-blue-600 mt-0.5"></i>
+            <div class="text-sm text-blue-800">
+              <p class="font-medium mb-1">Tip: Carga Múltiple</p>
+              <p class="text-blue-700">Selecciona varios archivos a la vez para subirlos de forma masiva con los mismos metadatos</p>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- FOOTER (single slot) -->
       <template #footer>
-        <Button label="Cancelar" severity="secondary" @click="showPhotoDialog = false" />
+        <Button 
+          label="Cancelar" 
+          @click="showPhotoDialog = false"
+          class="!bg-slate-100 hover:!bg-slate-200 !text-slate-700 !border-0"
+        />
 
-        <template v-if="!isEditMode">
-          <Button label="Limpiar" severity="secondary" @click="clearBulk()" />
-        </template>
+        <Button 
+          v-if="!isEditMode"
+          label="Limpiar" 
+          @click="clearBulk()"
+          class="!bg-slate-100 hover:!bg-slate-200 !text-slate-700 !border-0"
+        />
 
-        <Button :label="isEditMode ? 'Guardar cambios' : 'Subir'" @click="saveOrUpload()" />
+        <Button 
+          :label="isEditMode ? 'Guardar Cambios' : 'Subir'" 
+          @click="saveOrUpload()"
+          class="!bg-indigo-600 !border-indigo-600 hover:!bg-indigo-700"
+        />
       </template>
     </Dialog>
   </div>
 </template>
+
+<style scoped>
+/* Custom Tree Styling */
+:deep(.albums-tree .p-tree-node) {
+  padding: 0.25rem 0;
+}
+
+:deep(.albums-tree .p-tree-node-content) {
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+  transition: all 0.2s;
+}
+
+:deep(.albums-tree .p-tree-node-content:hover) {
+  background: #f1f5f9;
+}
+
+:deep(.albums-tree .p-tree-node-content.p-tree-node-selectable.p-tree-node-selected) {
+  background: linear-gradient(to right, #eef2ff, #e0e7ff);
+  color: #4f46e5;
+  font-weight: 600;
+}
+
+/* Custom Table Styling */
+:deep(.photos-table) {
+  border: none;
+}
+
+:deep(.photos-table .p-datatable-thead > tr > th) {
+  background: linear-gradient(to right, #f8fafc, #ffffff);
+  color: #475569;
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 1rem;
+  border-bottom: 2px solid #e2e8f0;
+}
+
+:deep(.photos-table .p-datatable-tbody > tr) {
+  transition: all 0.2s;
+}
+
+:deep(.photos-table .p-datatable-tbody > tr:hover) {
+  background: #f8fafc;
+}
+
+:deep(.photos-table .p-datatable-tbody > tr > td) {
+  padding: 1rem;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+:deep(.photos-table .p-datatable-tbody > tr.p-datatable-row-selected) {
+  background: #eef2ff;
+}
+
+/* Dialog Enhancements */
+:deep(.album-dialog .p-dialog-header),
+:deep(.photo-dialog .p-dialog-header) {
+  background: linear-gradient(to right, #f8fafc, #ffffff);
+  border-bottom: 2px solid #e2e8f0;
+}
+
+:deep(.album-dialog .p-dialog-content),
+:deep(.photo-dialog .p-dialog-content) {
+  padding: 1.5rem;
+}
+
+/* Input Focus States */
+:deep(.p-inputtext:focus),
+:deep(.p-dropdown:focus) {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 1px #6366f1;
+}
+
+/* Smooth Animations */
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.grid > * {
+  animation: slideIn 0.3s ease-out;
+}
+</style>
