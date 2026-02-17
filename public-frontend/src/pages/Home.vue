@@ -131,7 +131,7 @@ onMounted(async () => {
   <div>
     <!-- HERO -->
     <section class="hero">
-      <img class="heroImg" src="/assets/hero.png" alt="hero" />
+      <img class="heroImg" src="/assets/MINC.jpg" alt="hero" />
       <div class="heroOverlay"></div>
 
       <div class="heroInner">
