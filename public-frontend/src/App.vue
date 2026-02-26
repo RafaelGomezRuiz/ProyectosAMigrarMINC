@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import PublicHeader from './components/PublicHeader.vue'
+import PublicFooter from './components/PublicFooter.vue';
+
 </script>
 
 <template>
@@ -9,14 +11,8 @@ import PublicHeader from './components/PublicHeader.vue'
       <RouterView />
     </main>
 
-    <footer class="footer">
-      <div class="container">
-        <div class="footerBrand">Galería</div>
-        <div class="footerLinks">
-          <RouterLink to="/">Inicio</RouterLink>
-        </div>
-      </div>
-    </footer>
+    
+    <PublicFooter />
   </div>
 </template>
 
