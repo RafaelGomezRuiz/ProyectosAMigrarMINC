@@ -3,7 +3,7 @@ import { useAuthStore } from '../stores/authStore';
 
 // Vistas
 import DashboardView from '../views/DashboardView.vue';
-import LoginView from '../views/LoginView.vue';
+import LoginView     from '../views/LoginView.vue';
 
 export const routes = [
   {
@@ -20,20 +20,22 @@ export const routes = [
       label: 'Inicio',
       icon: 'pi pi-chart-line',
       description: 'Vista general y resultados en vivo',
-      requiresAuth: true
+      requiresAuth: true,
+      // sin `roles` → cualquier usuario autenticado puede ver esta ruta
     }
   },
   {
-  path: '/admin/albums',
-  name: 'AdminAlbums',
-  component: () => import('../views/AlbumsPhotosManager.vue'),
-  meta: { 
-       label: 'Gestión de Fotos',
-      icon: 'pi pi-users',
-      description: 'Administrar albunes y fotos',
-      requiresAuth: true }
-},
-
+    path: '/admin/albums',
+    name: 'AdminAlbums',
+    component: () => import('../views/AlbumsPhotosManager.vue'),
+    meta: {
+      label: 'Gestión de Fotos',
+      icon: 'pi pi-images',
+      description: 'Administrar álbumes y fotos',
+      requiresAuth: true,
+      // Sin roles → accesible para cualquier rol autenticado
+    }
+  },
   {
     path: '/usuarios',
     name: 'Usuarios',
@@ -41,10 +43,23 @@ export const routes = [
     meta: {
       label: 'Gestión de Usuarios',
       icon: 'pi pi-users',
-      description: 'Administrar usuarios y supervisores',
-      requiresAuth: true
+      description: 'Administrar usuarios del sistema',
+      requiresAuth: true,
+      roles: ['administrador'],   // sólo administradores
     }
-  }
+  },
+  {
+    path: '/roles',
+    name: 'Roles',
+    component: () => import('../views/RolesView.vue'),
+    meta: {
+      label: 'Roles',
+      icon: 'pi pi-shield',
+      description: 'Administrar roles y permisos',
+      requiresAuth: true,
+      roles: ['administrador'],   // sólo administradores
+    }
+  },
 ];
 
 const router = createRouter({
@@ -52,7 +67,7 @@ const router = createRouter({
   routes,
 });
 
-// Guardia global (hidrata desde localStorage por si el store aún no lo hizo)
+// ─── Guardia global ────────────────────────────────────────────────────────
 router.beforeEach((to, from, next) => {
   const auth = useAuthStore();
 
@@ -67,12 +82,24 @@ router.beforeEach((to, from, next) => {
   const needsAuth = to.meta.requiresAuth === true;
 
   if (needsAuth && !auth.isAuthenticated) {
-    next({ name: 'Login', query: { redirect: to.fullPath } });
-  } else if (to.name === 'Login' && auth.isAuthenticated) {
-    next({ name: 'Dashboard' });
-  } else {
-    next();
+    return next({ name: 'Login', query: { redirect: to.fullPath } });
   }
+
+  if (to.name === 'Login' && auth.isAuthenticated) {
+    return next({ name: 'Dashboard' });
+  }
+
+  // Verificar roles requeridos
+  const requiredRoles = to.meta.roles;
+  if (requiredRoles && requiredRoles.length > 0) {
+    if (!auth.hasAnyRole(requiredRoles)) {
+      // Sin permiso: redirigir al dashboard con mensaje
+      return next({ name: 'Dashboard' });
+    }
+  }
+
+  next();
 });
 
 export default router;
+

@@ -1,32 +1,37 @@
 <script setup>
-import { ref } from 'vue';
-import { useRoute, useRouter, RouterLink } from 'vue-router'; // 👈 añade useRouter
+import { computed, ref } from 'vue';
+import { useRoute, useRouter, RouterLink } from 'vue-router';
 import { useAuthStore } from './stores/authStore';
 import { routes } from './router';
 
 // PrimeVue
-import Button from 'primevue/button';
-import Toast from 'primevue/toast';
+import Button      from 'primevue/button';
+import Toast       from 'primevue/toast';
 import ConfirmDialog from 'primevue/confirmdialog';
 
 const sidebarOpen = ref(false);
-const route = useRoute();
-const router = useRouter();                 // 👈 instancia del router
-const authStore = useAuthStore();
+const route       = useRoute();
+const router      = useRouter();
+const authStore   = useAuthStore();
 
-const menuItems = ref(
+/** Filtra las rutas del menú por autenticación y por roles requeridos */
+const menuItems = computed(() =>
   routes
+    .filter(r => r.meta?.label)                     // sólo rutas con label (visibles en sidebar)
+    .filter(r => {
+      const requiredRoles = r.meta?.roles;
+      if (!requiredRoles || requiredRoles.length === 0) return true; // accesible a todos
+      return authStore.hasAnyRole(requiredRoles);
+    })
     .map(r => ({
-      path: r.path,
-      label: r.meta?.label,
-      icon: r.meta?.icon,
-      description: r.meta?.description
+      path:        r.path,
+      label:       r.meta.label,
+      icon:        r.meta.icon,
+      description: r.meta.description,
     }))
-    .filter(r => r.label)
 );
 
 const handleLogout = async () => {
-  // Aquí sí queremos avisar al servidor (server:true por defecto)
   await authStore.logout();
   await router.replace({ name: 'Login' });
 };
@@ -79,7 +84,14 @@ const handleLogout = async () => {
                         </div>
                         <div class="flex-1 min-w-0">
                             <p class="text-sm font-medium text-white truncate">{{ authStore.user?.name }}</p>
-                            <p class="text-xs text-slate-400 truncate">{{ authStore.user?.email }}</p>
+                            <div class="flex flex-wrap gap-1 mt-0.5">
+                              <span
+                                v-for="r in (authStore.user?.roles ?? [])"
+                                :key="r.id"
+                                class="text-xs px-1.5 py-0.5 rounded bg-blue-700 text-blue-100 truncate"
+                              >{{ r.name }}</span>
+                              <span v-if="!(authStore.user?.roles?.length)" class="text-xs text-slate-400">Sin rol</span>
+                            </div>
                         </div>
                         <Button @click="handleLogout" icon="pi pi-sign-out" class="p-button-text p-button-danger" v-tooltip.top="'Cerrar Sesión'" />
                     </div>

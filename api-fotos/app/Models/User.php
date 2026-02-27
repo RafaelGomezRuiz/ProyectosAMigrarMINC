@@ -5,21 +5,21 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Tymon\JWTAuth\Contracts\JWTSubject; // <-- AÑADIR ESTA LÍNEA
+use Tymon\JWTAuth\Contracts\JWTSubject;
 
-class User extends Authenticatable implements JWTSubject // <-- IMPLEMENTAR LA INTERFAZ
+class User extends Authenticatable implements JWTSubject
 {
     use HasFactory, Notifiable;
 
-    public const ROL_ADMIN = 'admin';
-    public const ROL_SUPERVISOR = 'supervisor';
+    // Constantes mantenidas para compatibilidad con código existente
+    public const ROL_ADMIN      = 'administrador';
+    public const ROL_SUPERVISOR = 'basico';
 
     protected $fillable = [
         'name',
         'email',
         'password',
-        'rol',
-        'localidad_id', // <-- AÑADE ESTA LÍNEA
+        'localidad_id',
     ];
 
     protected $hidden = [
@@ -31,36 +31,52 @@ class User extends Authenticatable implements JWTSubject // <-- IMPLEMENTAR LA I
     {
         return [
             'email_verified_at' => 'datetime',
-            'password' => 'hashed',
+            'password'          => 'hashed',
         ];
     }
 
-    // --- MÉTODOS REQUERIDOS POR JWTSubject ---
+    // ─── Relaciones ────────────────────────────────────────────────────────────
 
-    /**
-     * Get the identifier that will be stored in the subject claim of the JWT.
-     *
-     * @return mixed
-     */
+    /** Roles M2M */
+    public function roles()
+    {
+        return $this->belongsToMany(Role::class)->withTimestamps();
+    }
+
+    public function localidad()
+    {
+        return $this->belongsTo(Localidad::class);
+    }
+
+    // ─── Helpers de autorización ───────────────────────────────────────────────
+
+    public function hasRole(string $slug): bool
+    {
+        return $this->roles->contains('slug', $slug);
+    }
+
+    public function hasAnyRole(array $slugs): bool
+    {
+        return $this->roles->pluck('slug')->intersect($slugs)->isNotEmpty();
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->hasRole(Role::SLUG_ADMIN);
+    }
+
+    // ─── JWT ───────────────────────────────────────────────────────────────────
+
     public function getJWTIdentifier()
     {
         return $this->getKey();
     }
 
-    /**
-     * Return a key value array, containing any custom claims to be added to the JWT.
-     *
-     * @return array
-     */
     public function getJWTCustomClaims()
     {
         return [
-            'rol' => $this->rol, // <-- Añadimos el rol a los datos del token
+            'roles' => $this->roles->pluck('slug')->toArray(),
         ];
-    }
-    public function localidad()
-    {
-        return $this->belongsTo(Localidad::class);
     }
 }
 

@@ -9,11 +9,26 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => !!token.value);
 
+  /** Slugs de roles que tiene el usuario actual */
+  const userRoles = computed(() =>
+    (user.value?.roles ?? []).map(r => r.slug)
+  );
+
+  /** ¿Tiene el usuario exactamente este rol (por slug)? */
+  function hasRole(slug) {
+    return userRoles.value.includes(slug);
+  }
+
+  /** ¿Tiene alguno de los roles dados? */
+  function hasAnyRole(slugs) {
+    return slugs.some(s => userRoles.value.includes(s));
+  }
+
+  const isAdmin = computed(() => hasRole('administrador'));
+
   async function login(credentials) {
     try {
-      // 👇 tu backend expone /api/admin/login (sin auth)
       const { data } = await apiClient.post('/admin/login', credentials);
-      // Tymon/JWT suele devolver { access_token, token_type, user }
       token.value = data.access_token || data.token;
       tokenType.value = data.token_type || 'Bearer';
       user.value = data.user ?? null;
@@ -22,9 +37,6 @@ export const useAuthStore = defineStore('auth', () => {
       localStorage.setItem('token_type', tokenType.value);
       localStorage.setItem('user', JSON.stringify(user.value));
 
-      // (Opcional) Valida el token llamando a /admin/me
-      // await apiClient.get('/admin/me');
-
       return !!token.value;
     } catch (err) {
       console.error('Login error:', err);
@@ -32,14 +44,11 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  /**
-   * @param {{server?: boolean}} [opts] - si server=false, no llama /logout
-   */
+  /** @param {{server?: boolean}} [opts] */
   async function logout(opts = {}) {
-    const server = opts.server !== false; // por defecto true
+    const server = opts.server !== false;
     try {
       if (server && token.value) {
-        // 👇 protegido por jwt.auth
         await apiClient.post('/admin/logout');
       }
     } catch (e) {
@@ -54,5 +63,21 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { user, token, tokenType, isAuthenticated, login, logout };
+  /** Refresca los datos del usuario desde /admin/me (actualiza roles) */
+  async function refreshUser() {
+    try {
+      const { data } = await apiClient.get('/admin/me');
+      user.value = data;
+      localStorage.setItem('user', JSON.stringify(data));
+    } catch (e) {
+      console.warn('refreshUser falló:', e);
+    }
+  }
+
+  return {
+    user, token, tokenType,
+    isAuthenticated, isAdmin,
+    userRoles, hasRole, hasAnyRole,
+    login, logout, refreshUser,
+  };
 });

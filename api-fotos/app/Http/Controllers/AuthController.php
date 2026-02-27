@@ -39,15 +39,23 @@ class AuthController extends Controller
             return response()->json(['error' => 'Credenciales inválidas'], 401);
         }
 
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+        $user->load('roles');
+
         return response()->json([
             'token' => $token,
-            'user' => auth()->user()
+            'user'  => $user,
         ]);
     }
 
     public function me()
     {
-        return response()->json(auth()->user());
+        /** @var \App\Models\User $user */
+        $user = auth()->user();
+        $user->load('roles');
+
+        return response()->json($user);
     }
 
     public function logout()
