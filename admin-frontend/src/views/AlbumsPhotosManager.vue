@@ -149,6 +149,7 @@ function confirmDeleteAlbum() {
 // -----------------------
 const showPhotoDialog = ref(false)
 const photoEditing = ref<Photo | null>(null)
+const savingPhoto = ref(false)
 
 // edit 1
 const photoForm = ref<{ title: string; description: string; album_id: number | null; file: File | null }>({
@@ -206,6 +207,7 @@ function openEditPhoto(p: Photo) {
 }
 
 async function saveOrUpload() {
+  savingPhoto.value = true
   try {
     if (isEditMode.value) {
       // EDIT 1
@@ -279,6 +281,8 @@ async function saveOrUpload() {
     showPhotoDialog.value = false
   } catch (e: any) {
     toast.add({ severity: 'error', summary: 'Error', detail: e?.response?.data?.message || 'Falló', life: 3500 })
+  } finally {
+    savingPhoto.value = false
   }
 }
 
@@ -669,17 +673,18 @@ onMounted(async () => {
               optionValue="value"
               class="w-full"
               placeholder="Selecciona álbum"
+              :disabled="savingPhoto"
             />
           </div>
 
           <div>
             <label class="block mb-2 font-semibold text-slate-700">Título</label>
-            <InputText v-model="photoForm.title" class="w-full" />
+            <InputText v-model="photoForm.title" class="w-full" :disabled="savingPhoto" />
           </div>
 
           <div>
             <label class="block mb-2 font-semibold text-slate-700">Descripción</label>
-            <Textarea v-model="photoForm.description" rows="4" class="w-full" />
+            <Textarea v-model="photoForm.description" rows="4" class="w-full" :disabled="savingPhoto" />
           </div>
 
           <div>
@@ -688,7 +693,8 @@ onMounted(async () => {
               type="file" 
               accept="image/*" 
               class="w-full p-2 border border-slate-300 rounded-lg hover:border-indigo-400 transition-colors file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-medium hover:file:bg-indigo-100" 
-              @change="onPickFile" 
+              @change="onPickFile"
+              :disabled="savingPhoto"
             />
           </div>
         </div>
@@ -730,6 +736,7 @@ onMounted(async () => {
             optionValue="value"
             class="w-full"
             placeholder="Selecciona álbum"
+            :disabled="savingPhoto"
           />
         </div>
 
@@ -739,7 +746,8 @@ onMounted(async () => {
             <InputText 
               v-model="bulkTitle" 
               class="w-full" 
-              placeholder="Vacío = nombre del archivo" 
+              placeholder="Vacío = nombre del archivo"
+              :disabled="savingPhoto"
             />
           </div>
 
@@ -748,7 +756,8 @@ onMounted(async () => {
             <InputText 
               v-model="bulkDescription" 
               class="w-full" 
-              placeholder="Aplicará a todas las fotos" 
+              placeholder="Aplicará a todas las fotos"
+              :disabled="savingPhoto"
             />
           </div>
         </div>
@@ -760,7 +769,8 @@ onMounted(async () => {
             accept="image/*" 
             multiple 
             class="w-full p-2 border border-slate-300 rounded-lg hover:border-indigo-400 transition-colors file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:font-medium hover:file:bg-indigo-100" 
-            @change="onPickManyFiles" 
+            @change="onPickManyFiles"
+            :disabled="savingPhoto"
           />
           <small class="text-slate-500 mt-1 block">Puedes seleccionar una o varias imágenes</small>
         </div>
@@ -800,6 +810,7 @@ onMounted(async () => {
         <Button 
           label="Cancelar" 
           @click="showPhotoDialog = false"
+          :disabled="savingPhoto"
           class="!bg-slate-100 hover:!bg-slate-200 !text-slate-700 !border-0"
         />
 
@@ -807,11 +818,14 @@ onMounted(async () => {
           v-if="!isEditMode"
           label="Limpiar" 
           @click="clearBulk()"
+          :disabled="savingPhoto"
           class="!bg-slate-100 hover:!bg-slate-200 !text-slate-700 !border-0"
         />
 
         <Button 
-          :label="isEditMode ? 'Guardar Cambios' : 'Subir'" 
+          :label="savingPhoto ? 'Cargando...' : (isEditMode ? 'Guardar Cambios' : 'Subir')"
+          :loading="savingPhoto"
+          :disabled="savingPhoto"
           @click="saveOrUpload()"
           class="!bg-indigo-600 !border-indigo-600 hover:!bg-indigo-700"
         />
