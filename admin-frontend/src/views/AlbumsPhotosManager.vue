@@ -54,6 +54,7 @@ watch(selectedAlbumId, async (id) => {
 const showAlbumDialog = ref(false)
 const albumEditingId = ref<number | null>(null)
 const albumForm = ref<{ name: string; parent_id: number | null }>({ name: '', parent_id: null })
+const savingAlbum = ref(false)
 
 const parentOptions = computed(() => {
   const opts: { label: string; value: number }[] = []
@@ -99,6 +100,7 @@ async function saveAlbum() {
     return
   }
 
+  savingAlbum.value = true
   try {
     if (!albumEditingId.value) {
       await albumsStore.createAlbum({ name, parent_id: albumForm.value.parent_id })
@@ -113,6 +115,8 @@ async function saveAlbum() {
     showAlbumDialog.value = false
   } catch (e: any) {
     toast.add({ severity: 'error', summary: 'Error', detail: e?.response?.data?.message || 'Falló', life: 3500 })
+  } finally {
+    savingAlbum.value = false
   }
 }
 
@@ -603,6 +607,7 @@ onMounted(async () => {
             v-model="albumForm.name" 
             class="w-full" 
             placeholder="Ej: Carnaval 2026"
+            :disabled="savingAlbum"
           />
         </div>
 
@@ -619,6 +624,7 @@ onMounted(async () => {
             showClear
             placeholder="Sin padre (será un álbum root)"
             class="w-full"
+            :disabled="savingAlbum"
           />
           <small class="text-slate-500 mt-1 block">
             Si eliges un álbum padre, este será un subálbum de ese álbum
@@ -630,10 +636,13 @@ onMounted(async () => {
         <Button 
           label="Cancelar" 
           @click="showAlbumDialog = false"
+          :disabled="savingAlbum"
           class="!bg-slate-100 hover:!bg-slate-200 !text-slate-700 !border-0"
         />
         <Button 
-          label="Guardar" 
+          :label="savingAlbum ? 'Guardando...' : 'Guardar'" 
+          :loading="savingAlbum"
+          :disabled="savingAlbum"
           @click="saveAlbum()"
           class="!bg-indigo-600 !border-indigo-600 hover:!bg-indigo-700"
         />
