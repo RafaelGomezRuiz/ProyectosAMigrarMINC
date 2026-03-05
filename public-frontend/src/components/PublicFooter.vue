@@ -76,7 +76,7 @@
     <div class="border-t border-gray-200 bg-gray-50">
       <div class="max-w-7xl mx-auto px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-500">
         <span>© {{ new Date().getFullYear() }} Ministerio de Cultura, República Dominicana</span>
-        <span>Desarrollado por <span class="text-gray-700 font-medium">OGTIC</span></span>
+        <!-- <span>Desarrollado por <span class="text-gray-700 font-medium">OGTIC</span></span> -->
       </div>
     </div>
   </footer>

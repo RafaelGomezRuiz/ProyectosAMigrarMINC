@@ -268,7 +268,6 @@ onMounted(async () => {
   inset: 0;
   display: flex;
   align-items: flex-end;
-  justify-content: center;
   padding: 36px 18px;
 }
 .heroTitle {
@@ -278,16 +277,20 @@ onMounted(async () => {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   text-shadow: 0 10px 30px rgba(0,0,0,.35);
+  width: 100%;
+  text-align: center;
 }
 
 /* FILTERS */
 .filtersWrap {
   background: #fff;
   border-bottom: 1px solid #eef2f6;
+  width: 100%;
 }
 .filtersWrap .container {
   padding-top: 18px;
   padding-bottom: 10px;
+  max-width: 100%;
 }
 .filters {
   display: grid;

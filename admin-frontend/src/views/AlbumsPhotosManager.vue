@@ -125,8 +125,18 @@ function confirmDeleteAlbum() {
   if (!id) return
   confirm.require({
     message: '¿Eliminar este álbum? (Debe estar vacío: sin subálbumes ni fotos)',
-    header: 'Confirmar',
+    header: 'Confirmar eliminación',
     icon: 'pi pi-exclamation-triangle',
+    rejectLabel: 'Cancelar',
+    acceptLabel: 'Eliminar',
+    rejectClass: 'p-button-outlined p-button-secondary',
+    acceptClass: 'p-button-danger',
+    pt: {
+      footer: { class: 'flex justify-center gap-3 pt-2 pb-4' },
+      message: { class: 'text-sm text-center' },
+      icon: { class: 'text-yellow-500 text-3xl' },
+      header: { class: 'text-center font-semibold text-base' },
+    },
     accept: async () => {
       try {
         await albumsStore.deleteAlbum(id)
@@ -135,8 +145,8 @@ function confirmDeleteAlbum() {
       } catch (e: any) {
         toast.add({
           severity: 'warn',
-          summary: 'No se pudo',
-          detail: e?.response?.data?.message || 'No se pudo eliminar',
+          summary: 'No se pudo eliminar',
+          detail: e?.response?.data?.message || 'Error al eliminar el álbum',
           life: 3500,
         })
       }
