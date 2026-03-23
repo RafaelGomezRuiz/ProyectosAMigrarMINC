@@ -60,15 +60,18 @@ apiClient.interceptors.request.use((config) => {
 })
 
 let isHandling401 = false
+const SESSION_EXPIRED_MESSAGE_KEY = 'session_expired_message'
 const isAuthEndpoint = (url) =>
   typeof url === 'string' && (url.includes('/login') || url.includes('/logout') || url.includes('/refresh'))
 
 async function redirectToLoginSPA() {
+  const inFeria = typeof window !== 'undefined' && window.location.pathname.startsWith('/feria')
+
   try {
     const { default: router } = await import('../router')
-    await router.replace({ name: 'Login' })
+    await router.replace({ name: inFeria ? 'FeriaLogin' : 'FeriaLogin' })
   } catch {
-    window.location.assign('/login')
+    window.location.assign(inFeria ? '/feria/login' : '/feria/login')
   }
 }
 
@@ -106,6 +109,9 @@ apiClient.interceptors.response.use(
     if (status === 401) {
       if (isAuthEndpoint(url)) {
         try {
+          sessionStorage.setItem(SESSION_EXPIRED_MESSAGE_KEY, 'Tu sesión expiró. Inicia sesión nuevamente.')
+        } catch {}
+        try {
           const { useAuthStore } = await import('../stores/authStore')
           await useAuthStore().logout({ server: false })
         } catch {}
@@ -117,6 +123,9 @@ apiClient.interceptors.response.use(
       isHandling401 = true
 
       try {
+        try {
+          sessionStorage.setItem(SESSION_EXPIRED_MESSAGE_KEY, 'Tu sesión expiró. Inicia sesión nuevamente.')
+        } catch {}
         const { useAuthStore } = await import('../stores/authStore')
         await useAuthStore().logout({ server: false })
       } catch {} finally {
