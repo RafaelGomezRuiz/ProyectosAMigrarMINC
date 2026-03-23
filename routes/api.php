@@ -7,6 +7,19 @@ use Illuminate\Support\Facades\Route;
 // ==== Controladores Admin ====
 use App\Http\Controllers\Api\Admin\AuthController;
 use App\Http\Controllers\Api\Admin\UserController;
+use App\Http\Controllers\Api\Admin\BonusController;
+use App\Http\Controllers\Api\Admin\BonusScanController;
+use App\Http\Controllers\Api\Admin\ScanPointController;
+use App\Http\Controllers\Api\Admin\BonusUserController;
+use App\Http\Controllers\Api\Admin\StandController;
+use App\Http\Controllers\Api\Admin\PavilionController;
+use App\Http\Controllers\Api\Admin\FairController;
+use App\Http\Controllers\Api\Admin\FeriaRolePermissionController;
+use App\Http\Controllers\Api\Admin\FeriaDashboardController;
+use App\Http\Controllers\Api\Admin\MapEventController;
+use App\Http\Controllers\Api\Admin\MapZoneController;
+use App\Http\Controllers\Api\Mobile\AuthController as MobileAuthController;
+use App\Http\Controllers\Api\Mobile\FeriaController as MobileFeriaController;
 
 // ==== Controladores POA / MIGRACIÓN ====
 use App\Http\Controllers\Api\StrategicAxisController;
@@ -145,7 +158,41 @@ Route::prefix('admin')->name('admin.')->group(function () {
         |   GET /api/admin/dashboard/delayed-activities
         |--------------------------------------------------------------------------
         */
+        // Ubicaciones de feria (mapa)
+        Route::apiResource('fairs', FairController::class);
+        Route::apiResource('pavilions', PavilionController::class);
+        Route::apiResource('stands', StandController::class);
+        Route::apiResource('map-zones', MapZoneController::class)->except(['show']);
+        Route::apiResource('map-events', MapEventController::class)->except(['show']);
+
+        // Bono por escaneo (SIFL)
+        Route::get('scan-points', [ScanPointController::class, 'index']);
+        Route::post('scan-points', [ScanPointController::class, 'store']);
+        Route::get('scan-points/{scanPoint}', [ScanPointController::class, 'show']);
+        Route::match(['put','patch'], 'scan-points/{scanPoint}', [ScanPointController::class, 'update']);
+        Route::delete('scan-points/{scanPoint}', [ScanPointController::class, 'destroy']);
+
+        Route::get('bonus/scans', [BonusScanController::class, 'index']);
+        Route::get('bonus/scans/{bonusScan}', [BonusScanController::class, 'show']);
+        Route::get('bonus/status', [BonusController::class, 'status']);
+        Route::post('bonus/scan', [BonusController::class, 'scan']);
+        Route::get('bonus/users', [BonusUserController::class, 'index']);
+        Route::post('bonus/users', [BonusUserController::class, 'store']);
+        Route::get('bonus/users/{user}', [BonusUserController::class, 'show']);
+        Route::match(['put','patch'], 'bonus/users/{user}', [BonusUserController::class, 'update']);
+        Route::delete('bonus/users/{user}', [BonusUserController::class, 'destroy']);
+        Route::get('feria/role-permissions', [FeriaRolePermissionController::class, 'index']);
+        Route::put('feria/role-permissions/{role}', [FeriaRolePermissionController::class, 'update']);
+        Route::prefix('feria/dashboard')->group(function () {
+            Route::get('overview', [FeriaDashboardController::class, 'overview']);
+            Route::get('hourly', [FeriaDashboardController::class, 'hourly']);
+            Route::get('pavilion-flow', [FeriaDashboardController::class, 'pavilionFlow']);
+            Route::get('anti-fraud', [FeriaDashboardController::class, 'antiFraud']);
+            Route::get('live', [FeriaDashboardController::class, 'live']);
+        });
+
         Route::prefix('dashboard')->group(function () {
+
             Route::get('/overview',           [DashboardController::class, 'overview']);
             Route::get('/progress-by-axis',   [DashboardController::class, 'progressByAxis']);
             Route::get('/monthly-progress',   [DashboardController::class, 'monthlyProgress']);
@@ -154,3 +201,20 @@ Route::prefix('admin')->name('admin.')->group(function () {
     });
 });
 // END prefix admin
+
+Route::prefix('mobile')->name('mobile.')->group(function () {
+    Route::post('/register', [MobileAuthController::class, 'register']);
+    Route::post('/login', [MobileAuthController::class, 'login']);
+    Route::get('/fair/active', [MobileFeriaController::class, 'activeFair']);
+
+    Route::middleware(['auth:api'])->group(function () {
+        Route::get('/me', [MobileAuthController::class, 'me']);
+        Route::post('/logout', [MobileAuthController::class, 'logout']);
+        Route::post('/refresh', [MobileAuthController::class, 'refresh']);
+
+        Route::get('/map', [MobileFeriaController::class, 'map']);
+        Route::get('/agenda', [MobileFeriaController::class, 'agenda']);
+        Route::get('/passport', [MobileFeriaController::class, 'passport']);
+        Route::post('/scan', [MobileFeriaController::class, 'scan']);
+    });
+});
